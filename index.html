@@ -46,6 +46,7 @@
   .bar > i { display: block; height: 100%; background: #10b981; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; }
   select, input[type=text] { font: inherit; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; background: #fff; color: var(--text); }
+  .mismo-punto { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
   .msel { position: relative; }
   .msel-btn { font: inherit; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #fff; color: var(--text); min-width: 250px; display: flex; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; }
   .msel-btn .car { color: var(--muted); }
@@ -864,8 +865,14 @@ function renderPlano() {
   if (prefs.labels) {
     if (s >= 1.6 && visBz.length <= 900) {
       const fs = Math.max(10, Math.min(13, 9 + s * 0.4));
-      for (const e of visBz) { const sel = idOf(e) === openId;
-        texto(e.codigo, px(e.este) + r + 3, py(e.norte) - r - 1, fs, sel ? '#0f172a' : '#334155', sel ? 700 : 500); }
+      // buzones en el mismo punto (p. ej. proyectado + "a rehabilitar"): códigos apilados, no encimados
+      const grupos = new Map();
+      for (const e of visBz) { const k = clavePunto(e); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(e); }
+      for (const g of grupos.values()) {
+        g.sort((a, b) => (idOf(b) === openId) - (idOf(a) === openId) || (mejorBz(a, b) ? -1 : mejorBz(b, a) ? 1 : 0));
+        g.forEach((e, i) => { const sel = idOf(e) === openId;
+          texto(e.codigo, px(e.este) + r + 3, py(e.norte) - r - 1 + i * (fs + 3), fs, sel ? '#0f172a' : '#334155', sel ? 700 : 500); });
+      }
       if (s >= 4) for (const e of visTr) { const [mx, my] = centro(e), sel = idOf(e) === openId;
         texto(e.codigo, px(mx), py(my) + 12, fs - 1, sel ? '#0f172a' : '#64748b', sel ? 700 : 400, 'center'); }
       else hint = 'Acerque más para ver los códigos de los tramos';
@@ -958,10 +965,19 @@ function dibujarMini() {
     ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(mmx(x), mmy(y), 2.5, 0, Math.PI * 2); ctx.fill(); }
 }
 
+// buzones en el mismo punto: se prefiere el del metrado y, luego, el que tiene datos de obra
+const clavePunto = e => Math.round(e.este * 10) + '|' + Math.round(e.norte * 10);
+const mejorBz = (a, b) => {
+  const m = e => /^s[ií]/i.test(e.en_metrado || '') ? 1 : 0;
+  return m(a) !== m(b) ? m(a) > m(b) : tieneDatos(a) && !tieneDatos(b);
+};
+const mismoPunto = e => e.hoja === 'Buzones' && e.este ? BZ.filter(o => o !== e && o.area === e.area && clavePunto(o) === clavePunto(e)) : [];
+
 // elemento bajo el cursor (buzón primero, luego tramo)
 function bajoCursor(sx, sy) {
   let best = null, bd = HIT.r + 5;
-  for (const [e, x, y] of HIT.bz) { const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = e; } }
+  for (const [e, x, y] of HIT.bz) { const d = Math.hypot(x - sx, y - sy);
+    if (best ? (d < bd - 0.5 || (Math.abs(d - bd) <= 0.5 && mejorBz(e, best))) : d < bd) { bd = Math.min(d, bd); best = e; } }
   if (best) return best;
   let bt = HIT.w / 2 + 5;
   for (const [e, a, b, c, d] of HIT.tr) {
@@ -1111,7 +1127,9 @@ function llenarPanel() {
       a.appendChild(img); a.appendChild(cap); box.appendChild(a);
     }
   }
-  $('pDonde').innerHTML = `Para cambiar este elemento: Excel, hoja <b>${esc(e.hoja)}</b>, fila <b>${e.fila}</b> (columnas amarillas C a H).`;
+  const otros = mismoPunto(e);
+  $('pDonde').innerHTML = (otros.length ? `<div class="mismo-punto">⚠ En este mismo punto también está: ${otros.map(o => enlace(idOf(o), o.codigo) + ` <span class="muted">(${esc(o.tipo || '')}${o.estado_plan ? ' · ' + esc(o.estado_plan) : ''})</span>`).join(', ')}</div>` : '')
+    + `Para cambiar este elemento: Excel, hoja <b>${esc(e.hoja)}</b>, fila <b>${e.fila}</b> (columnas amarillas C a H).`;
   const h = CAMBIOS.filter(c => c.codigo === e.codigo && c.area === e.area && c.hoja === e.hoja);
   const fv = (c, v) => v ? esc(c.campo === 'fecha' ? fecha(v) : v) : '(vacío)';
   $('pHist').innerHTML = h.length ? h.map(c => `<div class="hist"><div class="t">${esc(c.t)}${c.por ? ' · guardado por ' + esc(quien(c.por)) : ''}</div><b>${esc(CAMPO[c.campo] || c.campo)}:</b> ${c.antes ? `<del>${fv(c, c.antes)}</del> → ` : ''}<ins>${fv(c, c.despues)}</ins></div>`).join('') : 'Sin cambios registrados desde que se abrió el visor por primera vez.';
