@@ -188,7 +188,7 @@
   <div class="msel" id="msel">
     <button type="button" class="msel-btn" id="btnAreas" aria-haspopup="true"><span id="lblAreas">Todas las áreas</span><span class="car">▾</span></button>
     <div class="msel-pop" id="popAreas" hidden>
-      <div class="msel-acc"><button type="button" class="btn2" id="btnAreasTodas">Todas</button><span class="muted">Marque una o varias AD</span></div>
+      <div class="msel-acc"><button type="button" class="btn2" id="btnAreasTodas">Todas</button><span class="muted" id="ayudaAreas">Marque una o varias AD</span></div>
       <div id="listAreas"></div>
     </div>
   </div>
@@ -326,6 +326,7 @@ function pintarSelector() {
   if (!pintarSelector.cuenta) pintarSelector.cuenta = Object.fromEntries(AREAS.map(a => [a, n(a)]));
   $('listAreas').innerHTML = AREAS.map(a => `<label class="msel-row"><input type="checkbox" data-a="${esc(a)}" ${enSel(a) ? 'checked' : ''}> ${esc(a)}
     <button type="button" class="solo" data-solo="${esc(a)}" title="Ver solo esta">solo</button><span class="n">${fmt(pintarSelector.cuenta[a])}</span></label>`).join('');
+  $('btnAreasTodas').textContent = esTodas() ? 'Ninguna' : 'Todas';    // un solo botón: marca todas o las desmarca
 }
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) {}
 const guardarPrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} };
@@ -1148,11 +1149,26 @@ function initUI() {
   $('rngTr').addEventListener('input', () => { prefs.tr = Number($('rngTr').value); guardarPrefs(); renderPlano(); });
   $('chkLabels').addEventListener('change', () => { prefs.labels = $('chkLabels').checked; guardarPrefs(); renderPlano(); });
 
-  $('btnAreas').addEventListener('click', ev => { ev.stopPropagation(); $('popAreas').hidden = !$('popAreas').hidden; });
-  document.addEventListener('click', ev => { if (!$('msel').contains(ev.target)) $('popAreas').hidden = true; });
-  $('btnAreasTodas').addEventListener('click', () => setSel(AREAS));
-  $('listAreas').addEventListener('click', ev => { const b = ev.target.closest('[data-solo]'); if (b) { ev.preventDefault(); setSel([b.dataset.solo]); } });
+  // "Ninguna": desmarca todo y espera a que se marque alguna (siempre debe quedar al menos un AD elegida)
+  let limpiando = false;
+  const finLimpiar = () => { if (!limpiando) return; limpiando = false; $('ayudaAreas').textContent = 'Marque una o varias AD'; pintarSelector(); };
+  const cerrarAreas = () => { $('popAreas').hidden = true; finLimpiar(); };
+  $('btnAreas').addEventListener('click', ev => { ev.stopPropagation(); if ($('popAreas').hidden) $('popAreas').hidden = false; else cerrarAreas(); });
+  document.addEventListener('click', ev => { if (!$('msel').contains(ev.target) && !$('popAreas').hidden) cerrarAreas(); });
+  $('btnAreasTodas').addEventListener('click', () => {
+    if (esTodas() && !limpiando) {           // "Ninguna": desmarca y espera a que se elija alguna
+      limpiando = true; $('ayudaAreas').textContent = 'Ahora marque las que quiere ver'; $('btnAreasTodas').textContent = 'Todas';
+      for (const c of $('listAreas').querySelectorAll('input[data-a]')) c.checked = false;
+    } else { limpiando = false; $('ayudaAreas').textContent = 'Marque una o varias AD'; setSel(AREAS); }
+  });
+  $('listAreas').addEventListener('click', ev => { const b = ev.target.closest('[data-solo]'); if (b) { ev.preventDefault(); limpiando = false; $('ayudaAreas').textContent = 'Marque una o varias AD'; setSel([b.dataset.solo]); } });
   $('listAreas').addEventListener('change', ev => { const c = ev.target.closest('input[data-a]'); if (!c) return;
+    if (limpiando) {
+      const marcadas = [...$('listAreas').querySelectorAll('input[data-a]:checked')].map(x => x.dataset.a);
+      if (!marcadas.length) return;
+      limpiando = false; $('ayudaAreas').textContent = 'Marque una o varias AD';
+      return setSel(marcadas);
+    }
     const nueva = new Set(SEL); if (c.checked) nueva.add(c.dataset.a); else nueva.delete(c.dataset.a);
     if (!nueva.size) { c.checked = true; toast('Debe quedar al menos un AD marcada'); return; }
     setSel([...nueva]); });
