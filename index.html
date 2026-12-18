@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visor de seguimiento — Alcantarillado Juliaca Etapa IV</title>
+<style>
+  :root { --pw: clamp(380px, 34vw, 560px); --bg:#f8fafc; --card:#fff; --line:#e2e8f0; --text:#1e293b; --muted:#64748b; --faint:#94a3b8; --head:#1e293b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: var(--head); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header p { font-size: 12px; margin: 2px 0 0; color: #cbd5e1; }
+  .badge { font-size: 12px; background: #334155; padding: 5px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; }
+  .hdr-r { display: flex; align-items: center; gap: 10px; }
+  .det { font-size: 11px; color: #94a3b8; margin-top: 4px; text-align: right; cursor: help; }
+  .btn-rel { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 6px; padding: 6px 11px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .btn-rel:hover { background: #475569; }
+  .btn-rel:disabled { opacity: .6; cursor: wait; }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; }
+  .led.ok { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+  .led.err { background: #ef4444; }
+  .note { background: #f0f9ff; border-bottom: 1px solid #bae6fd; color: #0c4a6e; font-size: 12px; padding: 7px 16px; }
+  .err-banner { display: none; background: #fef2f2; border-bottom: 1px solid #fecaca; color: #991b1b; font-size: 13px; padding: 8px 16px; }
+  .err-banner.on { display: block; }
+  section { padding: 12px 12px 0; }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+  .sec-head h2 { font-size: 13px; margin: 0; color: #475569; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .linklike { background: none; border: none; padding: 0; font: inherit; font-size: 12px; color: #b45309; cursor: pointer; text-decoration: underline; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { background: #f1f5f9; color: #475569; font-weight: 600; padding: 7px 8px; text-align: center; white-space: nowrap; }
+  thead th:first-child, tbody td:first-child { text-align: left; }
+  tbody td { padding: 5px 8px; border-top: 1px solid #f1f5f9; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #resumenBody tr { cursor: pointer; }
+  #resumenBody tr:hover { background: #f8fafc; }
+  #resumenBody tr.sel { background: #ecfeff; }
+  tfoot td { padding: 6px 8px; border-top: 2px solid var(--line); font-weight: 600; text-align: center; white-space: nowrap; }
+  tfoot td:first-child { text-align: left; }
+  tfoot tr.ref td { font-weight: 400; color: var(--muted); background: #f8fafc; }
+  .t-ok { color: #047857; } .t-proc { color: #b45309; } .t-no { color: #b91c1c; } .t-sin { color: var(--faint); }
+  .bar { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .bar > i { display: block; height: 100%; background: #10b981; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; }
+  select, input[type=text] { font: inherit; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; background: #fff; color: var(--text); }
+  .msel { position: relative; }
+  .msel-btn { font: inherit; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #fff; color: var(--text); min-width: 250px; display: flex; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; }
+  .msel-btn .car { color: var(--muted); }
+  .msel-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 280px; max-height: 460px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.18); padding: 6px; }
+  .msel-acc { display: flex; align-items: center; gap: 8px; padding: 2px 4px 6px; border-bottom: 1px solid #e2e8f0; margin-bottom: 4px; }
+  .msel-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; font-size: 13px; cursor: pointer; }
+  .msel-row:hover { background: #f1f5f9; }
+  .msel-row .n { margin-left: auto; color: var(--faint); font-size: 11px; }
+  .msel-row .solo { border: none; background: none; color: #0369a1; font-size: 11px; cursor: pointer; padding: 0 2px; visibility: hidden; }
+  .msel-row:hover .solo { visibility: visible; }
+  .chk { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; }
+  #txtBuscar { flex: 1; min-width: 220px; }
+  main { display: flex; gap: 12px; padding: 0 12px 12px; }
+  .plano { flex: 3; min-width: 0; padding: 8px; display: flex; flex-direction: column; }
+  .side { flex: 2; min-width: 0; display: flex; flex-direction: column; height: 700px; }
+  .plano-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); padding: 0 4px 6px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--muted); padding: 0 4px 8px; }
+  .tools label { display: inline-flex; align-items: center; gap: 5px; }
+  .tools select { font-size: 12px; padding: 4px 6px; }
+  .tools input[type=range] { width: 90px; }
+  .svg-box { flex: 1; min-height: 600px; border: 1px solid #f1f5f9; border-radius: 6px; background: #f8fafc; overflow: hidden; position: relative; }
+  #cvPlano { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+  #cvPlano.drag { cursor: grabbing; }
+  #cvPlano.hot { cursor: pointer; }
+  .mini { position: absolute; right: 8px; top: 8px; background: rgba(255,255,255,.96); border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 2px 10px rgba(15,23,42,.15); overflow: hidden; z-index: 4; }
+  .mini-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #475569; padding: 3px 4px 3px 8px; border-bottom: 1px solid #e2e8f0; user-select: none; }
+  .mini-h b { font-weight: 600; }
+  .mini-h button { border: none; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #475569; padding: 0 4px; }
+  #cvMini { display: block; cursor: crosshair; touch-action: none; }
+  .mini.min #cvMini { display: none; }
+  .atrib { position: absolute; bottom: 4px; left: 130px; right: 56px; font-size: 10px; color: #334155; pointer-events: none; z-index: 2; }
+  .atrib span { background: rgba(255,255,255,.8); padding: 1px 5px; border-radius: 3px; }
+  #tip { position: absolute; pointer-events: none; background: #0f172a; color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 5px; white-space: nowrap; display: none; z-index: 5; }
+  .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+  .zoom button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 16px; cursor: pointer; line-height: 1; }
+  .zoom button:disabled { opacity: .35; cursor: default; }
+  .escala { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--muted); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; }
+  .escala i { display: block; height: 4px; border: 1.5px solid #475569; border-top: none; margin-bottom: 2px; }
+  .hintmap { position: absolute; left: 10px; top: 8px; font-size: 11px; color: var(--muted); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 6px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--head); font-weight: 600; }
+  .cnt { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #e2e8f0; font-size: 11px; margin-left: 4px; }
+  .cnt.hot { background: #f59e0b; color: #fff; }
+  .pane { flex: 1; overflow-y: auto; display: none; }
+  .pane.on { display: block; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+  .item:hover { background: #f8fafc; }
+  .item.cur { background: #ecfeff; }
+  .item.flash { animation: flash 2.5s ease 3; }
+  @keyframes flash { 0%,100% { background: #fff; } 50% { background: #fef3c7; } }
+  .cod { font-weight: 600; color: #334155; }
+  .sub { font-size: 12px; color: var(--faint); }
+  .ico { font-size: 12px; margin-left: 4px; }
+  .pill { font-size: 11px; padding: 2px 9px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .more, .empty { padding: 12px; font-size: 12px; color: var(--muted); text-align: center; }
+  .chg { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 13px; }
+  .chg:hover { background: #f8fafc; }
+  .chg .when { font-size: 11px; color: var(--faint); }
+  .chg .what { margin-top: 2px; }
+  .chg del { color: #b91c1c; text-decoration: line-through; }
+  .chg ins { color: #047857; text-decoration: none; font-weight: 600; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(120px); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; max-width: min(720px, 92vw); line-height: 1.4; transition: transform .25s ease, opacity .25s ease; z-index: 60; opacity: 0; visibility: hidden; pointer-events: none; }
+  #toast.on { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; }
+  /* El panel ya no oscurece la pantalla: el plano sigue visible para ver el elemento seleccionado */
+  #panel { position: fixed; top: 0; right: 0; height: 100%; width: var(--pw); max-width: 100%; background: #fff; box-shadow: -8px 0 30px rgba(0,0,0,.15); z-index: 50; transform: translateX(105%); transition: transform .2s ease; overflow-y: auto; }
+  #panel.on { transform: translateX(0); }
+  body.panel-on main, body.panel-on .controls, body.panel-on section { margin-right: var(--pw); }
+  .p-in { padding: 16px; }
+  .p-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  #pCodigo { font-size: 18px; font-weight: 600; }
+  .x { background: none; border: none; font-size: 24px; line-height: 1; color: var(--faint); cursor: pointer; }
+  .btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .btn2 { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--text); }
+  .btn2:hover { background: #f1f5f9; }
+  dl { display: grid; grid-template-columns: 130px 1fr; gap: 6px 8px; margin: 0 0 14px; font-size: 13px; }
+  dt { color: var(--faint); } dd { margin: 0; word-break: break-word; }
+  h3 { font-size: 14px; margin: 14px 0 8px; color: #334155; border-top: 1px solid var(--line); padding-top: 12px; }
+  .hint { font-size: 12px; color: #0c4a6e; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 7px 9px; }
+  .warn { font-size: 12px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 7px 9px; margin-bottom: 10px; }
+  .warn ul { margin: 4px 0 0 16px; padding: 0; }
+  .p-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 0 20px; }
+  .p-col h3 { margin-top: 4px; }
+  .p-col dl { grid-template-columns: 92px 1fr; font-size: 12.5px; }
+  .lnk { border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; padding: 1px 7px; font: inherit; font-size: 12px; cursor: pointer; color: #0f172a; display: inline-flex; align-items: center; gap: 5px; margin: 1px 2px 1px 0; }
+  .lnk:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .lnk i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .flujo { color: var(--muted); margin: 0 2px; }
+  .hist { border-left: 2px solid var(--line); padding: 2px 0 6px 10px; margin-bottom: 4px; font-size: 12px; color: var(--text); }
+  .hist .t { color: var(--faint); font-size: 11px; }
+  .hist del { color: #b91c1c; } .hist ins { color: #047857; text-decoration: none; font-weight: 600; }
+  #pFoto img { max-width: 100%; max-height: 260px; border-radius: 6px; border: 1px solid var(--line); }
+  a { color: #0369a1; }
+  body.lista-off .side { display: none; }
+  @media (max-width: 1100px) { body.panel-on main, body.panel-on .controls, body.panel-on section { margin-right: 0; } }
+  @media (max-width: 900px) { main { flex-direction: column; } .plano { flex: none; } .svg-box { min-height: 58vh; } .side { flex: none; height: 460px; } }
+  @media (max-width: 600px) { .msel { width: 100%; } .msel-btn { width: 100%; min-width: 0; } #txtBuscar { min-width: 0; width: 100%; } }
+</style>
+
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e293b">
+<!-- Versión web: generado por preparar_web.py a partir de Visor.html. No editar aquí. -->
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="config_web.js"></script>
+<script src="visor_onedrive.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Visor de seguimiento — Buzones y Tramos</h1>
+    <p>Alcantarillado Juliaca Etapa IV · lee el Excel de OneDrive y se actualiza solo</p>
+  </div>
+  <div class="hdr-r">
+    <div>
+      <div class="badge"><i id="led" class="led"></i><span id="estadoConexion">Conectando…</span></div>
+      <div id="estadoDet" class="det" title="Cómo llega un cambio: 1) quien edita guarda el Excel en la nube · 2) OneDrive lo descarga en esta PC (lo que más varía: segundos a minutos) · 3) el visor revisa el archivo cada 3 s · 4) esta página consulta cada 3 s."></div>
+    </div>
+    <button type="button" id="btnReleer" class="btn-rel" title="Vuelve a leer ahora el Excel que está en esta PC">↻ Releer Excel</button>
+  </div>
+</header>
+<div class="note">Los estados se cambian en el Excel (columnas amarillas), desde la PC o el celular. Esta pantalla no edita nada y no hace falta recargarla: se actualiza sola cuando OneDrive trae el Excel nuevo. Plano esquemático en coordenadas UTM, sin fondo satelital.</div>
+<div id="errBanner" class="err-banner"></div>
+
+<section>
+  <div class="sec-head"><h2 id="resTitulo">Avance por área de drenaje</h2><div><span id="globalCounts" class="muted"></span> <button type="button" id="btnRevisar" class="linklike" hidden></button> <button type="button" id="btnResTodas" class="btn2" hidden></button></div></div>
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>Área</th><th>Buzones</th><th>Tramos</th><th>Construido</th><th>En proceso</th><th>Por construir</th><th>No ejecutado</th><th>Sin dato</th><th>% elementos</th><th title="Longitud efectiva de tramos marcados Construido / longitud efectiva total">Tubería construida (m)</th><th>% metros</th><th></th></tr></thead>
+      <tbody id="resumenBody"></tbody>
+      <tfoot id="resumenFoot"></tfoot>
+    </table>
+  </div>
+</section>
+
+<div class="controls">
+  <div class="msel" id="msel">
+    <button type="button" class="msel-btn" id="btnAreas" aria-haspopup="true"><span id="lblAreas">Todas las áreas</span><span class="car">▾</span></button>
+    <div class="msel-pop" id="popAreas" hidden>
+      <div class="msel-acc"><button type="button" class="btn2" id="btnAreasTodas">Todas</button><span class="muted">Marque una o varias AD</span></div>
+      <div id="listAreas"></div>
+    </div>
+  </div>
+  <label class="chk"><input type="checkbox" id="chkBuzones" checked> Buzones</label>
+  <label class="chk"><input type="checkbox" id="chkTramos" checked> Tramos</label>
+  <select id="selEstado" aria-label="Estado real">
+    <option value="">Todos los estados</option><option>Sin dato</option><option>Por construir</option>
+    <option>En proceso</option><option>Construido</option><option>No ejecutado</option>
+    <option value="__revisar">⚠ Por revisar (datos inconsistentes)</option>
+  </select>
+  <select id="selResp" aria-label="Responsable"><option value="">Todos los responsables</option></select>
+  <label class="chk"><input type="checkbox" id="chkFoto"> Solo con foto</label>
+  <input id="txtBuscar" type="text" placeholder="Buscar código y Enter para ir (ej. Bz01-57, T1-486)">
+</div>
+
+<main>
+  <div class="card plano">
+    <div class="plano-head">
+      <span id="planoTitulo">Plano esquemático</span>
+      <span id="legend" class="legend"></span>
+    </div>
+    <div class="tools">
+      <label>Colorear por
+        <select id="selColor"><option value="real">Estado real de obra</option><option value="plan">Estado de diseño</option></select>
+      </label>
+      <label>Buzones <input type="range" id="rngBz" min="0.6" max="4" step="0.2" value="1"></label>
+      <label>Tramos <input type="range" id="rngTr" min="0.6" max="4" step="0.2" value="1"></label>
+      <label><input type="checkbox" id="chkLabels" checked> Códigos en el plano</label>
+      <label><input type="checkbox" id="chkMini" checked> Mapa clave</label>
+      <label>Fondo <select id="selFondo"></select></label>
+      <label id="lblOpac" title="Intensidad del mapa de fondo">Fondo <input type="range" id="rngFondo" min="0.2" max="1" step="0.05" value="0.85"></label>
+      <button type="button" class="btn2" id="btnLista" title="Ocultar o mostrar la lista de elementos para ver el plano más grande"></button>
+    </div>
+    <div class="svg-box">
+      <canvas id="cvPlano" aria-label="Plano esquemático"></canvas>
+      <div id="tip"></div>
+      <div id="atrib" class="atrib" hidden></div>
+      <div id="mini" class="mini">
+        <div class="mini-h"><span><b>Mapa clave</b> · <span id="miniTxt">todas las AD</span></span><button type="button" id="miniTog" title="Ocultar / mostrar el mapa clave">–</button></div>
+        <canvas id="cvMini" aria-label="Mapa clave del proyecto: clic para ir a esa zona"></canvas>
+      </div>
+      <div class="zoom">
+        <button type="button" id="zIn" aria-label="Acercar" title="Acercar">+</button>
+        <button type="button" id="zOut" aria-label="Alejar" title="Alejar">−</button>
+        <button type="button" id="zFit" aria-label="Ver toda el área" title="Ver toda el área" style="font-size:13px">⤢</button>
+        <button type="button" id="zSel" aria-label="Ir al seleccionado" title="Ir al elemento seleccionado" style="font-size:15px" disabled>◎</button>
+      </div>
+      <div id="hintmap" class="hintmap" hidden></div>
+      <div class="escala"><i id="escalaBar" style="width:100px"></i><span id="escalaTxt"></span></div>
+    </div>
+  </div>
+  <div class="card side">
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-tab="elementos" role="tab">Elementos<span id="nElem" class="cnt">0</span></button>
+      <button type="button" data-tab="datos" role="tab">Con datos<span id="nDatos" class="cnt">0</span></button>
+      <button type="button" data-tab="cambios" role="tab">Cambios<span id="nCambios" class="cnt">0</span></button>
+    </div>
+    <div id="pane-elementos" class="pane on"></div>
+    <div id="pane-datos" class="pane"></div>
+    <div id="pane-cambios" class="pane"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+<div id="panel" role="dialog" aria-labelledby="pCodigo">
+  <div class="p-in">
+    <div class="p-top">
+      <div><div id="pCodigo"></div><div id="pArea" class="muted"></div></div>
+      <button type="button" class="x" id="btnCerrar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="btnrow">
+      <button type="button" class="btn2" id="btnEnfocar">◎ Ver en el plano</button>
+      <button type="button" class="btn2" id="btnCopiar">Copiar código</button>
+    </div>
+    <div id="pWarn"></div>
+    <div class="p-cols">
+      <div class="p-col">
+        <h3>Estado real de obra <span class="muted">(desde el Excel)</span></h3>
+        <dl id="pEdit"></dl>
+        <div id="pFoto"></div>
+      </div>
+      <div class="p-col">
+        <h3>Datos de diseño</h3>
+        <dl id="pFijo"></dl>
+        <div id="pDonde" class="hint"></div>
+      </div>
+    </div>
+    <h3>Historial de este elemento</h3>
+    <div id="pHist" class="muted"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString('es-PE');
+const fmt0 = n => Math.round(n).toLocaleString('es-PE');
+const COLOR = {'Sin dato':'#94a3b8','Por construir':'#475569','En proceso':'#f59e0b','Construido':'#10b981','No ejecutado':'#ef4444'};
+const VALIDOS = new Set(Object.keys(COLOR));
+const COLOR_PLAN = [  // [texto que contiene el estado de diseño, color, etiqueta]
+  ['proyectad', '#2563eb', 'Proyectado'],
+  ['rehabilit', '#9333ea', 'Mejoramiento / rehabilitación'],
+  ['mejoramiento', '#9333ea', null],
+  ['existente', '#a16207', 'Red existente'],
+  ['no incluido', '#db2777', 'No incluido en metrado (revisar)'],
+  ['impulsi', '#ea580c', 'Impulsión'],
+  ['rebose', '#0d9488', 'Rebose'],
+];
+const CAMPO = {estado_real:'Estado real', avance:'% Avance', fecha:'Fecha', responsable:'Responsable', foto:'Foto', obs:'Observaciones'};
+const ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII'];
+const LIST_LIMIT = 400, POLL_MS = 3000, MAX_SCALE = 60, FOCO_M = 160;
+
+let BZ = [], TR = [], ALL = [], BYID = {}, AREAS = [], CAMBIOS = [];
+let FOTOS = [], FOTO_IDX = new Map(), fotosSig = '';
+let SEL = new Set(), view = null, openId = null, version = -1, flashIds = new Set(), lastNew = 0;
+let anim = null, htmlSig = null, polls = 0;
+
+// Preferencias del plano (se recuerdan en esta PC)
+const PREF_KEY = 'visorAlcJuliaca.prefs';
+let prefs = {color: 'real', bz: 1, tr: 1, labels: true, area: '__todas', mini: true, resTodas: false, lista: true, fondo: 'ninguno', fondoOp: 0.85};
+const enSel = a => SEL.has(a);
+const esTodas = () => AREAS.length > 0 && SEL.size === AREAS.length;
+const etiquetaSel = () => esTodas() ? 'todas las áreas' : (SEL.size <= 3 ? AREAS.filter(enSel).join(', ') : `${SEL.size} áreas (${AREAS.filter(enSel).slice(0, 2).join(', ')}…)`);
+const nombreSel = etiquetaSel;
+function setSel(lista, opts = {}) {
+  const v = AREAS.filter(a => lista.includes(a));
+  if (!v.length) return;                       // siempre al menos un área
+  SEL = new Set(v); prefs.areas = v; delete prefs.area; guardarPrefs();
+  pintarSelector();
+  if (!opts.sinRender) { view = null; render(); }
+}
+function pintarSelector() {
+  $('lblAreas').textContent = esTodas() ? 'Todas las áreas (16 AD)' : etiquetaSel();
+  const n = a => ALL.reduce((k, e) => k + (e.area === a ? 1 : 0), 0);
+  if (!pintarSelector.cuenta) pintarSelector.cuenta = Object.fromEntries(AREAS.map(a => [a, n(a)]));
+  $('listAreas').innerHTML = AREAS.map(a => `<label class="msel-row"><input type="checkbox" data-a="${esc(a)}" ${enSel(a) ? 'checked' : ''}> ${esc(a)}
+    <button type="button" class="solo" data-solo="${esc(a)}" title="Ver solo esta">solo</button><span class="n">${fmt(pintarSelector.cuenta[a])}</span></label>`).join('');
+}
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) {}
+const guardarPrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} };
+
+const idOf = e => `${e.hoja}|${e.area}|${e.codigo}`;
+const estadoDe = e => VALIDOS.has(e.estado_real) ? e.estado_real : 'Sin dato';
+const tieneDatos = e => !!(e.estado_real || e.avance || e.fecha || e.responsable || e.foto || e.obs);
+const lenEf = e => e.long_ef ? Number(e.long_ef) : (e.long_dib ? Number(e.long_dib) + 1.27 : 0);
+const centro = e => e.hoja === 'Buzones' ? [e.este, e.norte] : [(e.e0 + e.e1) / 2, (e.n0 + e.n1) / 2];
+const quien = p => /^usuario invitado$|^guest$|^anonymous$/i.test(p || '') ? `${p} (sin iniciar sesión)` : p;
+const fecha = s => /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : s;
+const fechaKey = s => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || '');
+  return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : '';
+};
+function colorPlan(txt) {
+  const t = (txt || '').toLowerCase();
+  for (const [k, c] of COLOR_PLAN) if (t.includes(k)) return c;
+  return '#64748b';
+}
+const colorDe = e => prefs.color === 'plan' ? colorPlan(e.estado_plan) : COLOR[estadoDe(e)];
+
+// Datos que no cuadran entre sí (para revisar con la cuadrilla)
+function revisar(e) {
+  const r = [], av = e.avance === '' ? null : Number(e.avance);
+  if (e.estado_real && !VALIDOS.has(e.estado_real)) r.push(`El estado “${e.estado_real}” no es un valor de la lista.`);
+  if (av !== null && (isNaN(av) || av < 0 || av > 100)) r.push('El % de avance no es un número entre 0 y 100.');
+  if (e.estado_real === 'Construido' && av !== null && !isNaN(av) && av < 100) r.push(`Marcado Construido con ${av}% de avance.`);
+  if (e.estado_real === 'Construido' && !e.fecha) r.push('Marcado Construido sin fecha.');
+  if (e.estado_real === 'En proceso' && av === 100) r.push('En proceso con 100% de avance.');
+  if (!e.estado_real && (e.avance || e.fecha || e.responsable)) r.push('Tiene avance, fecha o responsable, pero no tiene estado.');
+  if (e.hoja === 'Tramos' && e.estado_real === 'Construido') {
+    const t = tecDe(e) || {};
+    for (const b of [t.bz_ini, t.bz_fin]) { const id = idBz(e.area, b); const x = id && BYID[id];
+      if (x && (x.estado_real === 'Por construir' || x.estado_real === 'No ejecutado')) r.push(`Tramo construido, pero su buzón ${b} figura como “${x.estado_real}”.`); }
+  }
+  if (e.foto && !fotosDe(e).length) r.push(`La columna Foto dice “${e.foto}”, pero ese archivo no está en Fotos.`);
+  return r;
+}
+
+// ---------- fotos: nombre exacto (Bz01-57.jpg, Bz01-57_2.jpg, Bz01-57 (1).jpg) o lo escrito en la columna Foto ----------
+const fbase = f => String(f).toLowerCase().replace(/(\.(jpe?g|png|webp|gif|heic))+$/, '');
+function indexarFotos(lista) {
+  FOTOS = lista; FOTO_IDX = new Map();
+  const add = (k, f) => { if (!FOTO_IDX.has(k)) FOTO_IDX.set(k, new Set()); FOTO_IDX.get(k).add(f); };
+  for (const f of lista) { const b = fbase(f); add(b, f); add(b.split('_')[0], f); add(b.split(' (')[0], f); }
+}
+function fotosDe(e) {
+  const s = new Set(FOTO_IDX.get(e.codigo.toLowerCase()) || []);
+  if (e.foto) for (const f of (FOTO_IDX.get(fbase(e.foto)) || [])) if (fbase(f) === fbase(e.foto)) s.add(f);
+  return [...s].sort();
+}
+// ---------- coordenadas: UTM WGS-84 zona 19 Sur <-> latitud/longitud ----------
+const UTM = (() => {
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2), lon0 = -69 * Math.PI / 180;
+  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const Mc = [1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256, 3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024, 15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024, 35 * e2 ** 3 / 3072];
+  function aUtm(lat, lon) {
+    const p = lat * Math.PI / 180, l = lon * Math.PI / 180, sp = Math.sin(p), cp = Math.cos(p), tp = Math.tan(p);
+    const N = a / Math.sqrt(1 - e2 * sp * sp), T = tp * tp, C = ep2 * cp * cp, A = cp * (l - lon0);
+    const M = a * (Mc[0] * p - Mc[1] * Math.sin(2 * p) + Mc[2] * Math.sin(4 * p) - Mc[3] * Math.sin(6 * p));
+    const E = 500000 + k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+    const Nn = 10000000 + k0 * (M + N * tp * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
+    return [E, Nn];
+  }
+  function aGeo(E, Nn) {
+    const x = E - 500000, M = (Nn - 10000000) / k0, mu = M / (a * Mc[0]);
+    const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+    const s1 = Math.sin(p1), c1 = Math.cos(p1), t1 = Math.tan(p1), N1 = a / Math.sqrt(1 - e2 * s1 * s1), T1 = t1 * t1, C1 = ep2 * c1 * c1;
+    const R1 = a * (1 - e2) / Math.pow(1 - e2 * s1 * s1, 1.5), D = x / (N1 * k0);
+    const lat = p1 - (N1 * t1 / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+    const lon = lon0 + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / c1;
+    return [lat * 180 / Math.PI, lon * 180 / Math.PI];
+  }
+  return {aUtm, aGeo};
+})();
+
+// ---------- mapa de fondo (teselas Web Mercator dibujadas sobre el plano UTM) ----------
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const FONDOS = {
+  ninguno:    {nombre: 'Ninguno (plano limpio)'},
+  esri_sat:   {nombre: 'Satélite (Esri)', capas: [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}'], max: 19, atrib: 'Imágenes © Esri — Maxar, Earthstar Geographics y comunidad GIS'},
+  esri_hib:   {nombre: 'Satélite + calles (Esri)', capas: [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], max: 19, atrib: 'Imágenes y referencias © Esri — Maxar, HERE, Garmin y comunidad GIS'},
+  esri_calles:{nombre: 'Calles (Esri)', capas: [ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}'], max: 19, atrib: 'Mapa base © Esri — HERE, Garmin, OpenStreetMap y comunidad GIS'},
+  osm:        {nombre: 'Calles (OpenStreetMap)', capas: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, atrib: '© colaboradores de OpenStreetMap'},
+  google_sat: {nombre: 'Satélite (Google)', google: 'satelite', max: 22},
+  google_hib: {nombre: 'Satélite + calles (Google)', google: 'hibrido', max: 22},
+  propia:     {nombre: 'Ortofoto propia', capas: [], max: 21, atrib: 'Capa propia'},
+};
+let MAPA_CFG = {google: false, propia: null}, GSES = {}, GATRIB = '';
+const TILES = new Map();
+const lon2tx = (lon, z) => (lon + 180) / 360 * 2 ** z;
+const lat2ty = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+const tx2lon = (x, z) => x / 2 ** z * 360 - 180;
+const ty2lat = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
+
+async function cargarMapaCfg() {
+  try { MAPA_CFG = await (await fetch('/api/mapa/config', {cache: 'no-store'})).json(); } catch (e) {}
+  if (MAPA_CFG.propia) { FONDOS.propia.capas = [MAPA_CFG.propia.url]; FONDOS.propia.nombre = MAPA_CFG.propia.nombre || 'Ortofoto propia'; FONDOS.propia.max = MAPA_CFG.propia.max_zoom || 21; }
+  const sel = $('selFondo');
+  sel.innerHTML = Object.entries(FONDOS).filter(([k]) => k !== 'propia' || MAPA_CFG.propia).map(([k, f]) => {
+    const sinKey = f.google && !MAPA_CFG.google;
+    return `<option value="${k}" ${sinKey ? 'disabled' : ''}>${esc(f.nombre)}${sinKey ? ' — falta API key' : ''}</option>`;
+  }).join('');
+  if (!FONDOS[prefs.fondo] || (FONDOS[prefs.fondo].google && !MAPA_CFG.google) || (prefs.fondo === 'propia' && !MAPA_CFG.propia)) prefs.fondo = 'ninguno';
+  sel.value = prefs.fondo; $('rngFondo').value = prefs.fondoOp;
+  await prepararFondo();
+}
+async function prepararFondo() {
+  const f = FONDOS[prefs.fondo];
+  $('lblOpac').style.display = f && f.capas !== undefined || (f && f.google) ? '' : 'none';
+  if (f && f.google) {
+    if (!GSES[f.google]) {
+      try {
+        const j = await (await fetch('/api/mapa/google/session?tipo=' + f.google, {cache: 'no-store'})).json();
+        if (j.error || !j.session) { toast((j.error || 'Google: no se obtuvo la sesión') + ` · Detalle: ${location.origin}/api/mapa/google/diagnostico`, 15000); prefs.fondo = 'ninguno'; $('selFondo').value = 'ninguno'; guardarPrefs(); return prepararFondo(); }
+        GSES[f.google] = j;
+      } catch (e) { toast('No se pudo pedir la sesión de Google'); return; }
+    }
+    const g = GSES[f.google];
+    f.capas = [`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(g.session)}&key=${encodeURIComponent(g.key)}`];
+  }
+  pedirRender();
+}
+function tesela(url) {
+  let t = TILES.get(url);
+  if (t) { TILES.delete(url); TILES.set(url, t); return t; }          // más reciente al final
+  t = {img: new Image(), ok: false, err: false};
+  t.img.onload = () => { t.ok = true; pedirRender(); };
+  t.img.onerror = () => { t.err = true; };
+  t.img.src = url;
+  TILES.set(url, t);
+  if (TILES.size > 900) for (const k of TILES.keys()) { TILES.delete(k); if (TILES.size <= 700) break; }
+  return t;
+}
+function dibujarFondo(ctx, W, H, s, px, py, dpr) {
+  const f = FONDOS[prefs.fondo];
+  const caja = $('atrib');
+  if (!f || !f.capas || !f.capas.length) { caja.hidden = true; return false; }
+  // esquinas de la vista -> lat/lon
+  const esq = [[view.cx - W / 2 / s, view.cy + H / 2 / s], [view.cx + W / 2 / s, view.cy + H / 2 / s], [view.cx - W / 2 / s, view.cy - H / 2 / s], [view.cx + W / 2 / s, view.cy - H / 2 / s]].map(([e, n]) => UTM.aGeo(e, n));
+  const la = esq.map(c => c[0]), lo = esq.map(c => c[1]);
+  const latN = Math.max(...la), latS = Math.min(...la), lonW = Math.min(...lo), lonE = Math.max(...lo);
+  const latC = UTM.aGeo(view.cx, view.cy)[0];
+  let z = Math.round(Math.log2(40075016.686 * Math.cos(latC * Math.PI / 180) * s * Math.min(dpr, 2) / 256));
+  z = Math.max(2, Math.min(f.max || 19, z));
+  const rango = zz => [Math.floor(lon2tx(lonW, zz)), Math.floor(lon2tx(lonE, zz)), Math.floor(lat2ty(latN, zz)), Math.floor(lat2ty(latS, zz))];
+  while (z > 2) { const [a, b, c, d] = rango(z); if ((b - a + 1) * (d - c + 1) <= 140) break; z--; }
+  ctx.save();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  const pt = (x, y, zz) => { const [E, N] = UTM.aUtm(ty2lat(y, zz), tx2lon(x, zz)); return [px(E), py(N)]; };
+  const pintar = (t, x, y, zz) => {
+    const [x0, y0] = pt(x, y, zz), [x1, y1] = pt(x + 1, y, zz), [x2, y2] = pt(x, y + 1, zz);
+    const T = t.img.naturalWidth || 256;
+    ctx.setTransform(dpr * (x1 - x0) / T, dpr * (y1 - y0) / T, dpr * (x2 - x0) / T, dpr * (y2 - y0) / T, dpr * x0, dpr * y0);
+    ctx.drawImage(t.img, 0, 0, T + 0.6, T + 0.6);
+  };
+  f.capas.forEach((plantilla, i) => {
+    ctx.globalAlpha = 1;   // opacas; la intensidad se aplica después con un velo blanco (evita "fantasmas" entre niveles)
+    for (let zz = Math.max(2, z - 3); zz <= z; zz++) {           // primero niveles más gruesos (mientras cargan los finos)
+      const [a, b, c, d] = rango(zz);
+      for (let x = a; x <= b; x++) for (let y = c; y <= d; y++) {
+        const url = plantilla.replace('{z}', zz).replace('{x}', x).replace('{y}', y);
+        const t = zz === z ? tesela(url) : TILES.get(url);
+        if (t && t.ok) pintar(t, x, y, zz);
+      }
+    }
+  });
+  ctx.restore();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (prefs.fondoOp < 1) { ctx.fillStyle = `rgba(255,255,255,${(1 - prefs.fondoOp).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
+  // créditos del proveedor (obligatorios)
+  caja.hidden = false;
+  if (f.google) {
+    clearTimeout(dibujarFondo._g);
+    dibujarFondo._g = setTimeout(async () => {
+      try {
+        const q = new URLSearchParams({tipo: f.google, zoom: z, north: latN, south: latS, east: lonE, west: lonW});
+        const j = await (await fetch('/api/mapa/google/viewport?' + q, {cache: 'no-store'})).json();
+        GATRIB = j.copyright || '';
+      } catch (e) {}
+      caja.innerHTML = `<span><b>Google</b>${GATRIB ? ' · ' + esc(GATRIB) : ''}</span>`;
+    }, 700);
+    caja.innerHTML = `<span><b>Google</b>${GATRIB ? ' · ' + esc(GATRIB) : ''}</span>`;
+  } else caja.innerHTML = `<span>${esc(f.atrib || '')}</span>`;
+  return true;
+}
+
+// ---------- datos técnicos del metrado (cotas, alturas, buzón inicio/fin) ----------
+let TEC = {tramos: {}, buzones: {}}, PLANO = new Map();
+async function cargarTec() {
+  try {
+    const r = await fetch('datos_tecnicos.json', {cache: 'no-store'});
+    if (!r.ok) return;
+    TEC = await r.json();
+    PLANO = new Map();
+    for (const [k, v] of Object.entries(TEC.buzones)) if (v.cod_plano) { const [a, c] = k.split('|'); PLANO.set(a + '|' + v.cod_plano.toLowerCase(), c); }
+  } catch (e) {}
+}
+const tecDe = e => e ? (e.hoja === 'Tramos' ? TEC.tramos : TEC.buzones)[e.area + '|' + e.codigo] : null;
+function idBz(area, cod) {            // código del metrado (o del plano, B.A1-10) -> id del buzón en la base
+  if (!cod) return null;
+  if (BYID[`Buzones|${area}|${cod}`]) return `Buzones|${area}|${cod}`;
+  const p = PLANO.get(area + '|' + cod.toLowerCase());
+  return p && BYID[`Buzones|${area}|${p}`] ? `Buzones|${area}|${p}` : null;
+}
+function enlace(id, texto) {
+  const e = BYID[id];
+  if (!e) return `<span>${esc(texto)}</span>`;
+  return `<button type="button" class="lnk" data-go="${esc(id)}" title="Ir a ${esc(e.codigo)} · ${esc(estadoDe(e))}"><i style="background:${COLOR[estadoDe(e)]}"></i>${esc(texto)}</button>`;
+}
+const m3 = v => (v === undefined || v === null) ? '—' : Number(v).toFixed(3);
+const m2 = v => (v === undefined || v === null) ? '—' : Number(v).toFixed(2);
+
+async function cargarFotos() {
+  try {
+    const j = await (await fetch('/api/fotos', {cache: 'no-store'})).json();
+    const sig = (j.fotos || []).join('|');
+    if (sig !== fotosSig) { fotosSig = sig; indexarFotos(j.fotos || []); return true; }
+  } catch (e) {}
+  return false;
+}
+
+// ---------- datos ----------
+async function cargar() {
+  const r = await fetch('/api/datos', {cache: 'no-store'});
+  const j = await r.json();
+  mostrarEstado(j);
+  if (!j.datos) return;
+  const antes = version;
+  version = j.version;
+  BZ = j.datos.Buzones || []; TR = j.datos.Tramos || [];
+  ALL = BZ.concat(TR); BYID = {};
+  for (const e of ALL) BYID[idOf(e)] = e;
+  const nuevosCambios = antes >= 0 ? (j.ultimos || 0) : 0;
+  CAMBIOS = j.cambios || [];
+  if (!AREAS.length) {
+    const s = new Set(ALL.map(e => e.area));
+    AREAS = [...s].sort((a, b) => ROM.indexOf(a.replace('AD-','')) - ROM.indexOf(b.replace('AD-','')));
+    let ini = Array.isArray(prefs.areas) ? prefs.areas : (prefs.area && prefs.area !== '__todas' ? [prefs.area] : AREAS);
+    if (!ini.some(a => AREAS.includes(a))) ini = AREAS;
+    SEL = new Set(AREAS.filter(a => ini.includes(a)));
+    pintarSelector();
+  }
+  const resp = [...new Set(ALL.map(e => e.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const cur = $('selResp').value;
+  $('selResp').innerHTML = '<option value="">Todos los responsables</option>' + resp.map(x => `<option>${esc(x)}</option>`).join('');
+  if (resp.includes(cur)) $('selResp').value = cur;
+  if (nuevosCambios > 0) {
+    flashIds = new Set(CAMBIOS.slice(0, nuevosCambios).map(c => `${c.hoja}|${c.area}|${c.codigo}`));
+    lastNew = nuevosCambios;
+    toast(`Excel actualizado: ${nuevosCambios} cambio${nuevosCambios === 1 ? '' : 's'}`);
+    setTimeout(() => { flashIds = new Set(); renderPlano(); }, 15000);
+  }
+  render();
+  if (openId) llenarPanel();
+}
+
+// "hace 3 min" entre dos marcas 'AAAA-MM-DD hh:mm:ss' del servidor (misma PC)
+const segEntre = (a, b) => { const p = x => new Date(String(x).replace(' ', 'T')).getTime(); const d = (p(b) - p(a)) / 1000; return isNaN(d) ? null : Math.max(0, d); };
+const haceTxt = d => d === null ? '' : d < 60 ? `hace ${Math.round(d)} s` : d < 3600 ? `hace ${Math.round(d / 60)} min` : d < 86400 ? `hace ${Math.round(d / 3600)} h` : `hace ${Math.round(d / 86400)} días`;
+let ultimoMod = null;
+function mostrarEstado(j) {
+  const ok = j.estado === 'ok';
+  ultimoMod = j.modificado || ultimoMod;
+  $('led').className = 'led ' + (ok ? 'ok' : (j.estado === 'error' ? 'err' : ''));
+  const hm = j.ahora ? haceTxt(segEntre(j.modificado, j.ahora)) : '';
+  $('estadoConexion').textContent = ok ? `En vivo · Excel guardado ${hora(j.modificado)}${hm ? ' (' + hm + ')' : ''}${j.editor ? ' por ' + quien(j.editor) : ''}` : (j.mensaje || 'Leyendo el Excel…');
+  const hr = j.revisado && j.ahora ? haceTxt(segEntre(j.revisado, j.ahora)) : '';
+  $('estadoDet').textContent = ok ? `Archivo de esta PC revisado ${hr || 'cada 3 s'} · leído ${hora(j.leido)} · ¿por qué demora? (pase el cursor)` : '';
+  const b = $('errBanner');
+  if (j.estado === 'error') { b.textContent = j.mensaje + (j.datos ? ' Se muestra la última lectura correcta.' : ''); b.classList.add('on'); }
+  else b.classList.remove('on');
+}
+const hora = s => s ? s.slice(11, 19) : '—';
+
+// Si se actualiza Visor.html en la carpeta, la página se recarga sola (sin F5)
+async function revisarVersionHtml() {
+  try {
+    const r = await fetch('Visor.html', {method: 'HEAD', cache: 'no-store'});
+    const sig = (r.headers.get('Last-Modified') || '') + (r.headers.get('Content-Length') || '');
+    if (htmlSig === null) htmlSig = sig;
+    else if (sig && sig !== htmlSig) {
+      try { sessionStorage.setItem('visorAlcJuliaca.estado', JSON.stringify({areas: [...SEL], openId})); } catch (e) {}
+      location.reload();
+    }
+  } catch (e) {}
+}
+
+async function vigilar() {
+  try {
+    const r = await fetch('/api/version', {cache: 'no-store'});
+    const j = await r.json();
+    if (j.version !== version) await cargar(); else mostrarEstado(j);
+    if (++polls % 5 === 0) {
+      if (await cargarFotos()) { renderListas(); renderPlano(); if (openId) llenarPanel(); }
+      revisarVersionHtml();
+    }
+  } catch (e) {
+    $('led').className = 'led err';
+    $('estadoConexion').textContent = 'Sin conexión con el visor local';
+    const b = $('errBanner');
+    b.textContent = location.protocol === 'file:'
+      ? 'Abra el visor con "Abrir visor.bat" o ejecutando servidor_visor.py (no abriendo Visor.html directamente).'
+      : 'El servidor del visor se cerró. Vuelva a ejecutar servidor_visor.py (o "Abrir visor.bat").';
+    b.classList.add('on');
+  }
+  setTimeout(vigilar, POLL_MS);
+}
+
+function toast(msg, ms = 4000) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+// Botón "Releer Excel": el servidor lee el archivo de esta PC en ese momento y dice si cambió
+async function releer() {
+  const b = $('btnReleer'); b.disabled = true; b.textContent = '↻ Releyendo…';
+  const modAntes = ultimoMod, verAntes = version;
+  try {
+    const r = await fetch('/api/releer', {cache: 'no-store'});
+    if (!r.ok) { toast('Para usar este botón, reinicie el servidor del visor (Ctrl+C y ejecutarlo de nuevo).', 7000); return; }
+    let j = null; const t0 = Date.now();
+    while (Date.now() - t0 < 12000) {
+      await new Promise(ok => setTimeout(ok, 700));
+      j = await (await fetch('/api/version', {cache: 'no-store'})).json();
+      if (j.version !== verAntes || j.estado === 'error') break;
+    }
+    if (j && j.version !== version) await cargar();
+    if (j && j.estado === 'error') toast('No se pudo leer el Excel: ' + (j.mensaje || ''), 7000);
+    else if (j && j.modificado === modAntes) toast(`Sin cambios: el Excel de esta PC es el mismo (guardado ${hora(j.modificado)}). Si alguien acaba de editar, falta que OneDrive lo descargue en esta PC.`, 9000);
+    else toast('Excel releído: los datos están al día.');
+  } catch (e) { toast('No hay conexión con el servidor del visor.'); }
+  finally { b.disabled = false; b.textContent = '↻ Releer Excel'; }
+}
+
+// ---------- render ----------
+function render() { renderResumen(); renderPlano(); renderListas(); }
+
+function renderResumen() {
+  // con un AD elegido se muestra solo esa fila (y el total del proyecto como referencia), salvo que se pida ver todas
+  const soloUna = !esTodas() && !prefs.resTodas;
+  const filas = [], T = {bz:0,tr:0,Construido:0,'En proceso':0,'Por construir':0,'No ejecutado':0,'Sin dato':0, m:0, mOk:0};
+  const fila = (a, nb, nt, c, m, mOk, cls) => {
+    const n = nb + nt, pct = n ? 100 * c.Construido / n : 0, pm = m ? 100 * mOk / m : 0;
+    return `<tr data-area="${esc(a)}" class="${cls}"><td><b>${esc(a)}</b></td><td>${fmt(nb)}</td><td>${fmt(nt)}</td>
+      <td class="t-ok">${fmt(c.Construido)}</td><td class="t-proc">${fmt(c['En proceso'])}</td><td>${fmt(c['Por construir'])}</td>
+      <td class="t-no">${fmt(c['No ejecutado'])}</td><td class="t-sin">${fmt(c['Sin dato'])}</td><td>${pct.toFixed(1)}%</td>
+      <td>${fmt0(mOk)} / ${fmt0(m)}</td><td>${pm.toFixed(1)}%</td>
+      <td><div class="bar" title="% de metros construidos"><i style="width:${pm.toFixed(1)}%"></i></div></td></tr>`;
+  };
+  const S = {nb: 0, nt: 0, c: {Construido:0,'En proceso':0,'Por construir':0,'No ejecutado':0,'Sin dato':0}, m: 0, mOk: 0};   // suma de las AD elegidas
+  for (const a of AREAS) {
+    const c = {Construido:0,'En proceso':0,'Por construir':0,'No ejecutado':0,'Sin dato':0};
+    let nb = 0, nt = 0, m = 0, mOk = 0;
+    for (const e of ALL) if (e.area === a) {
+      const est = estadoDe(e); c[est]++;
+      if (e.hoja === 'Buzones') nb++; else { nt++; const L = lenEf(e); m += L; if (est === 'Construido') mOk += L; }
+    }
+    T.bz += nb; T.tr += nt; T.m += m; T.mOk += mOk; for (const k in c) T[k] += c[k];
+    if (enSel(a)) { S.nb += nb; S.nt += nt; S.m += m; S.mOk += mOk; for (const k in c) S.c[k] += c[k]; }
+    if (!soloUna || enSel(a)) filas.push(fila(a, nb, nt, c, m, mOk, enSel(a) && !esTodas() ? 'sel' : ''));
+  }
+  $('resumenBody').innerHTML = filas.join('');
+  const N = T.bz + T.tr;
+  const tot = `<td>${fmt(T.bz)}</td><td>${fmt(T.tr)}</td><td class="t-ok">${fmt(T.Construido)}</td>
+    <td class="t-proc">${fmt(T['En proceso'])}</td><td>${fmt(T['Por construir'])}</td><td class="t-no">${fmt(T['No ejecutado'])}</td>
+    <td class="t-sin">${fmt(T['Sin dato'])}</td><td>${N ? (100 * T.Construido / N).toFixed(1) : '0.0'}%</td>
+    <td>${fmt0(T.mOk)} / ${fmt0(T.m)}</td><td>${T.m ? (100 * T.mOk / T.m).toFixed(1) : '0.0'}%</td><td></td>`;
+  const sub = () => { const n = S.nb + S.nt;
+    return `<tr><td>Subtotal (${SEL.size} AD elegidas)</td><td>${fmt(S.nb)}</td><td>${fmt(S.nt)}</td><td class="t-ok">${fmt(S.c.Construido)}</td>
+      <td class="t-proc">${fmt(S.c['En proceso'])}</td><td>${fmt(S.c['Por construir'])}</td><td class="t-no">${fmt(S.c['No ejecutado'])}</td>
+      <td class="t-sin">${fmt(S.c['Sin dato'])}</td><td>${n ? (100 * S.c.Construido / n).toFixed(1) : '0.0'}%</td>
+      <td>${fmt0(S.mOk)} / ${fmt0(S.m)}</td><td>${S.m ? (100 * S.mOk / S.m).toFixed(1) : '0.0'}%</td><td></td></tr>`; };
+  $('resumenFoot').innerHTML = soloUna ? (SEL.size > 1 ? sub() : '') + `<tr class="ref"><td>Total del proyecto (16 AD)</td>${tot}</tr>` : `<tr><td>Total</td>${tot}</tr>`;
+  $('resTitulo').textContent = soloUna ? `Avance de ${etiquetaSel()}` : 'Avance por área de drenaje';
+  const b2 = $('btnResTodas'); b2.hidden = esTodas();
+  b2.textContent = soloUna ? 'Ver todas las AD' : `Solo las elegidas`;
+  // contadores del encabezado: del AD elegido o de todo el proyecto
+  const ambito = soloUna ? ALL.filter(e => enSel(e.area)) : ALL;
+  const nA = soloUna ? S.nb + S.nt : N, okA = soloUna ? S.c.Construido : T.Construido;
+  $('globalCounts').textContent = `${fmt(nA)} elementos · ${fmt(okA)} construidos · ${fmt(ambito.filter(tieneDatos).length)} con algún dato`;
+  const nRev = ambito.filter(e => tieneDatos(e) && revisar(e).length).length;
+  const b = $('btnRevisar'); b.hidden = !nRev; b.textContent = `· ⚠ ${fmt(nRev)} por revisar`;
+}
+
+function pasa(e) {
+  if (!enSel(e.area)) return false;
+  if (e.hoja === 'Buzones' && !$('chkBuzones').checked) return false;
+  if (e.hoja === 'Tramos' && !$('chkTramos').checked) return false;
+  const est = $('selEstado').value;
+  if (est === '__revisar') { if (!tieneDatos(e) || !revisar(e).length) return false; }
+  else if (est && estadoDe(e) !== est) return false;
+  const rs = $('selResp').value; if (rs && e.responsable !== rs) return false;
+  if ($('chkFoto').checked && !fotosDe(e).length) return false;
+  const q = $('txtBuscar').value.trim().toLowerCase(); if (q && !e.codigo.toLowerCase().includes(q)) return false;
+  return true;
+}
+
+function dims() { const c = $('cvPlano'); return [c.clientWidth || 700, c.clientHeight || 600]; }
+
+function fitView(items) {
+  const xs = [], ys = [];
+  for (const e of items) {
+    if (e.hoja === 'Buzones') { if (e.este) { xs.push(e.este); ys.push(e.norte); } }
+    else if (e.e0) { xs.push(e.e0, e.e1); ys.push(e.n0, e.n1); }
+  }
+  if (!xs.length) return null;
+  const [W, H] = dims(), pad = 24;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const x of xs) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+  for (const y of ys) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  const scale = Math.min((W - 2*pad) / Math.max(maxX - minX, 40), (H - 2*pad) / Math.max(maxY - minY, 40));
+  return {cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, scale: Math.min(scale, MAX_SCALE), fit: Math.min(scale, MAX_SCALE)};
+}
+
+// Lo dibujado en pantalla, para saber qué hay bajo el cursor
+let HIT = {bz: [], tr: [], r: 4, w: 2};
+let renderPedido = false;
+function pedirRender() { if (!renderPedido) { renderPedido = true; requestAnimationFrame(() => { renderPedido = false; renderPlano(); }); } }
+
+function centroArea(a) {
+  if (!centroArea.c) centroArea.c = {};
+  if (!centroArea.c[a]) {
+    let sx = 0, sy = 0, n = 0;
+    for (const e of BZ) if (e.area === a && e.este) { sx += e.este; sy += e.norte; n++; }
+    centroArea.c[a] = n ? [sx / n, sy / n] : null;
+  }
+  return centroArea.c[a];
+}
+
+function renderPlano() {
+  const cv = $('cvPlano'), items = ALL.filter(pasa);
+  $('planoTitulo').textContent = `Plano esquemático · ${etiquetaSel()}`;
+  renderLeyenda();
+  $('zSel').disabled = !openId;
+  const [W, H] = dims(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  HIT = {bz: [], tr: [], r: 4, w: 2};
+  if (!view) view = fitView(items);
+  if (!view || !items.length) {
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px "Segoe UI", Arial'; ctx.textAlign = 'center';
+    ctx.fillText('Sin elementos para los filtros actuales', W / 2, H / 2);
+    $('hintmap').hidden = true; dibujarMini(); return;
+  }
+  const s = view.scale;
+  const px = x => W/2 + (x - view.cx) * s, py = y => H/2 - (y - view.cy) * s;
+  const m = 40 / s, x0 = view.cx - W/2/s - m, x1 = view.cx + W/2/s + m, y0 = view.cy - H/2/s - m, y1 = view.cy + H/2/s + m;
+  const visBz = [], visTr = [];
+  for (const e of items) {
+    if (e.hoja === 'Tramos') {
+      if (e.e0 && Math.max(e.e0, e.e1) >= x0 && Math.min(e.e0, e.e1) <= x1 && Math.max(e.n0, e.n1) >= y0 && Math.min(e.n0, e.n1) <= y1) visTr.push(e);
+    } else if (e.este && e.este >= x0 && e.este <= x1 && e.norte >= y0 && e.norte <= y1) visBz.push(e);
+  }
+  // con todo el proyecto en pantalla los buzones se achican para que se lean las líneas
+  // con todo el proyecto en pantalla se achican; desde ~1:2500 siempre más gruesos que la línea
+  const r = (s >= 0.4 ? Math.max(2.8, Math.min(7, s * 1.2)) : Math.max(1.4, s * 1.2)) * prefs.bz;
+  const wl = Math.max(1, Math.min(2.2, 0.6 + s * 2)) * prefs.tr;
+  HIT.r = r; HIT.w = wl;
+  const hiIds = new Set(flashIds); if (openId) hiIds.add(openId);
+  const conFondo = dibujarFondo(ctx, W, H, s, px, py, dpr);
+
+  // resaltes (cambios recientes y seleccionado)
+  ctx.lineCap = 'round';
+  for (const e of visTr) { const id = idOf(e); if (!hiIds.has(id)) continue;
+    ctx.strokeStyle = id === openId ? 'rgba(15,23,42,.3)' : 'rgba(245,158,11,.45)'; ctx.lineWidth = wl + 10;
+    ctx.beginPath(); ctx.moveTo(px(e.e0), py(e.n0)); ctx.lineTo(px(e.e1), py(e.n1)); ctx.stroke(); }
+  // con un área elegida, las demás áreas se ven tenues como referencia (no se pueden seleccionar)
+  if (!esTodas()) {
+    ctx.strokeStyle = conFondo ? 'rgba(255,255,255,.75)' : '#e2e8f0'; ctx.lineWidth = Math.max(1, wl * 0.6); ctx.beginPath();
+    for (const e of TR) {
+      if (enSel(e.area) || !e.e0) continue;
+      if (Math.max(e.e0, e.e1) < x0 || Math.min(e.e0, e.e1) > x1 || Math.max(e.n0, e.n1) < y0 || Math.min(e.n0, e.n1) > y1) continue;
+      ctx.moveTo(px(e.e0), py(e.n0)); ctx.lineTo(px(e.e1), py(e.n1));
+    }
+    ctx.stroke();
+    if (s < 1.2) {   // nombres de las áreas vecinas
+      ctx.font = '600 13px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#94a3b8';
+      for (const a of AREAS) { if (enSel(a)) continue; const c = centroArea(a); if (!c) continue;
+        const X = px(c[0]), Y = py(c[1]); if (X > -40 && X < W + 40 && Y > -20 && Y < H + 20) ctx.fillText(a, X, Y); }
+    }
+  }
+  // tramos, agrupados por color
+  const porColor = new Map();
+  for (const e of visTr) { const c = colorDe(e); if (!porColor.has(c)) porColor.set(c, []); porColor.get(c).push(e); }
+  ctx.lineWidth = wl;
+  for (const [c, arr] of porColor) {
+    ctx.strokeStyle = c; ctx.beginPath();
+    for (const e of arr) { const a = px(e.e0), b = py(e.n0), c2 = px(e.e1), d = py(e.n1); ctx.moveTo(a, b); ctx.lineTo(c2, d); HIT.tr.push([e, a, b, c2, d]); }
+    if (conFondo) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = wl + 2.6; ctx.stroke(); ctx.lineWidth = wl; ctx.strokeStyle = c; }
+    ctx.stroke();
+  }
+  if (s >= 2.2) {     // flecha en el centro de cada tramo: del buzón de inicio al de fin
+    ctx.fillStyle = '#475569';
+    for (const e of visTr) {
+      const t = TEC.tramos[e.area + '|' + e.codigo]; if (!t || !t.ini) continue;
+      const d0 = Math.hypot(e.e0 - t.ini[0], e.n0 - t.ini[1]), d1 = Math.hypot(e.e1 - t.ini[0], e.n1 - t.ini[1]);
+      const [ax, ay, bx, by] = d0 <= d1 ? [e.e0, e.n0, e.e1, e.n1] : [e.e1, e.n1, e.e0, e.n0];
+      const x = px((ax + bx) / 2), y = py((ay + by) / 2), ang = Math.atan2(py(by) - py(ay), px(bx) - px(ax));
+      const L = Math.hypot(px(bx) - px(ax), py(by) - py(ay)); if (L < 28) continue;
+      const k = Math.max(4, Math.min(7, wl * 2.4));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
+      ctx.moveTo(k, 0); ctx.lineTo(-k * 0.8, k * 0.75); ctx.lineTo(-k * 0.8, -k * 0.75); ctx.closePath();
+      ctx.fillStyle = colorDe(e) === '#94a3b8' ? '#64748b' : colorDe(e); ctx.fill(); ctx.restore();
+    }
+  }
+  if (openId && BYID[openId] && BYID[openId].hoja === 'Tramos') { const e = BYID[openId]; if (e.e0) {
+    ctx.strokeStyle = colorDe(e); ctx.lineWidth = wl + 2.5; ctx.beginPath(); ctx.moveTo(px(e.e0), py(e.n0)); ctx.lineTo(px(e.e1), py(e.n1)); ctx.stroke(); } }
+  // buzones, agrupados por color
+  const porColorB = new Map();
+  for (const e of visBz) { const c = colorDe(e); if (!porColorB.has(c)) porColorB.set(c, []); porColorB.get(c).push(e); }
+  ctx.lineWidth = r > 2.5 ? 1 : 0.6; ctx.strokeStyle = '#ffffff';
+  for (const [c, arr] of porColorB) {
+    ctx.fillStyle = c; ctx.beginPath();
+    for (const e of arr) { const x = px(e.este), y = py(e.norte); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); HIT.bz.push([e, x, y]); }
+    ctx.fill(); if (r > 1.8) ctx.stroke();
+  }
+  for (const e of visBz) { const id = idOf(e); if (!hiIds.has(id)) continue;
+    const x = px(e.este), y = py(e.norte);
+    ctx.strokeStyle = id === openId ? '#0f172a' : '#f59e0b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, r + 8, 0, Math.PI * 2); ctx.stroke();
+    if (id === openId) { ctx.fillStyle = colorDe(e); ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); } }
+
+  // textos
+  const texto = (t, x, y, size, color, weight, align) => {
+    ctx.font = `${weight || 500} ${size}px "Segoe UI", Arial, sans-serif`; ctx.textAlign = align || 'left';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(248,250,252,.95)'; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y);
+    ctx.fillStyle = color; ctx.fillText(t, x, y);
+  };
+  let hint = '';
+  if (prefs.labels) {
+    if (s >= 1.6 && visBz.length <= 900) {
+      const fs = Math.max(10, Math.min(13, 9 + s * 0.4));
+      for (const e of visBz) { const sel = idOf(e) === openId;
+        texto(e.codigo, px(e.este) + r + 3, py(e.norte) - r - 1, fs, sel ? '#0f172a' : '#334155', sel ? 700 : 500); }
+      if (s >= 4) for (const e of visTr) { const [mx, my] = centro(e), sel = idOf(e) === openId;
+        texto(e.codigo, px(mx), py(my) + 12, fs - 1, sel ? '#0f172a' : '#64748b', sel ? 700 : 400, 'center'); }
+      else hint = 'Acerque más para ver los códigos de los tramos';
+    } else hint = 'Acerque el plano para ver los códigos';
+  }
+  // nombre de cada área cuando se ve el proyecto completo
+  if (esTodas() && s < 1.2) {
+    const fsA = Math.max(12, Math.min(20, 10 + s * 20));
+    for (const a of AREAS) { const c = centroArea(a); if (!c) continue;
+      const x = px(c[0]), y = py(c[1]); if (x < -50 || x > W + 50 || y < -20 || y > H + 20) continue;
+      texto(a, x, y, fsA, '#0f172a', 700, 'center'); }
+  }
+  if (openId && BYID[openId] && !(prefs.labels && s >= 1.6)) {
+    const e = BYID[openId], [mx, my] = centro(e);
+    texto(e.codigo, px(mx) + 10, py(my) - 10, 13, '#0f172a', 700);
+  }
+  $('hintmap').hidden = !hint; $('hintmap').textContent = hint;
+  const nice = [5,10,20,25,50,100,200,250,500,1000,2000,5000];
+  const meters = nice.find(v => v * s >= 70) || 5000;
+  $('escalaBar').style.width = (meters * s).toFixed(0) + 'px';
+  $('escalaTxt').textContent = meters >= 1000 ? (meters / 1000) + ' km' : meters + ' m';
+  $('zIn').disabled = s >= MAX_SCALE;
+  dibujarMini();
+}
+
+// ---------- mapa clave (miniatura de todo el proyecto) ----------
+const MINI = {ver: -1, box: null, w: 0, h: 0, k: 1, pad: 8, key: '', base: null};
+function miniGeom() {
+  const LADO = Math.round(Math.max(130, Math.min(210, dims()[0] * 0.26)));   // más chico si el plano es angosto
+  if (MINI.ver === version && MINI.box && MINI.lado === LADO) return;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const e of TR) if (e.e0) { minX = Math.min(minX, e.e0, e.e1); maxX = Math.max(maxX, e.e0, e.e1); minY = Math.min(minY, e.n0, e.n1); maxY = Math.max(maxY, e.n0, e.n1); }
+  for (const e of BZ) if (e.este) { minX = Math.min(minX, e.este); maxX = Math.max(maxX, e.este); minY = Math.min(minY, e.norte); maxY = Math.max(maxY, e.norte); }
+  if (!isFinite(minX)) return;
+  const pad = MINI.pad, dx = maxX - minX, dy = maxY - minY;
+  const k = (LADO - 2 * pad) / Math.max(dx, dy);
+  Object.assign(MINI, {ver: version, lado: LADO, box: [minX, minY, maxX, maxY], k, w: Math.round(dx * k + 2 * pad), h: Math.round(dy * k + 2 * pad), key: ''});
+}
+const mmx = x => MINI.pad + (x - MINI.box[0]) * MINI.k;
+const mmy = y => MINI.pad + (MINI.box[3] - y) * MINI.k;
+function dibujarMini() {
+  const box = $('mini');
+  box.classList.toggle('min', !prefs.mini); $('miniTog').textContent = prefs.mini ? '–' : '+';
+  $('chkMini').checked = !!prefs.mini;
+  $('miniTxt').textContent = esTodas() ? 'todas las AD' : (SEL.size <= 2 ? AREAS.filter(enSel).join(', ') : SEL.size + ' AD');
+  if (!prefs.mini || !ALL.length) return;
+  miniGeom(); if (!MINI.box) return;
+  const cv = $('cvMini'), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== MINI.w * dpr || cv.height !== MINI.h * dpr) { cv.width = MINI.w * dpr; cv.height = MINI.h * dpr; cv.style.width = MINI.w + 'px'; cv.style.height = MINI.h + 'px'; MINI.key = ''; }
+  // capa base (red completa + área elegida + nombres), se rehace solo si cambian los datos o el área
+  const key = version + '|' + [...SEL].join(',') + '|' + dpr;
+  if (MINI.key !== key) {
+    const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height;
+    const g = b.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.lineCap = 'round';
+    g.strokeStyle = '#cbd5e1'; g.lineWidth = 0.7; g.beginPath();
+    for (const e of TR) if (e.e0 && (esTodas() || !enSel(e.area))) { g.moveTo(mmx(e.e0), mmy(e.n0)); g.lineTo(mmx(e.e1), mmy(e.n1)); }
+    g.stroke();
+    if (!esTodas()) {
+      g.strokeStyle = '#2563eb'; g.lineWidth = 1.1; g.beginPath();
+      for (const e of TR) if (e.e0 && enSel(e.area)) { g.moveTo(mmx(e.e0), mmy(e.n0)); g.lineTo(mmx(e.e1), mmy(e.n1)); }
+      g.stroke();
+    }
+    g.font = '600 9px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
+    for (const a of AREAS) { const c = centroArea(a); if (!c) continue;
+      const sel = enSel(a) && !esTodas(), t = a.replace('AD-', '');
+      g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t, mmx(c[0]), mmy(c[1]) + 3);
+      g.fillStyle = sel ? '#1d4ed8' : '#475569'; g.fillText(t, mmx(c[0]), mmy(c[1]) + 3); }
+    MINI.base = b; MINI.key = key;
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(MINI.base, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // zona que se está viendo en el plano grande
+  if (view) {
+    const [W, H] = dims(), s = view.scale;
+    let ax = mmx(view.cx - W / 2 / s), bx = mmx(view.cx + W / 2 / s), ay = mmy(view.cy + H / 2 / s), by = mmy(view.cy - H / 2 / s);
+    ax = Math.max(0, ax); ay = Math.max(0, ay); bx = Math.min(MINI.w, bx); by = Math.min(MINI.h, by);
+    if (bx - ax < 7 || by - ay < 7) {   // zona muy chica: mira en vez de rectángulo
+      const cx = mmx(view.cx), cy = mmy(view.cy);
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx - 3, cy); ctx.moveTo(cx + 3, cy); ctx.lineTo(cx + 10, cy);
+      ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy - 3); ctx.moveTo(cx, cy + 3); ctx.lineTo(cx, cy + 10); ctx.stroke();
+    } else if (bx > ax && by > ay) {
+      ctx.fillStyle = 'rgba(37,99,235,.14)'; ctx.fillRect(ax, ay, bx - ax, by - ay);
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 1.2; ctx.strokeRect(ax + .5, ay + .5, bx - ax - 1, by - ay - 1);
+    }
+  }
+  if (openId && BYID[openId]) { const [x, y] = centro(BYID[openId]);
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(mmx(x), mmy(y), 2.5, 0, Math.PI * 2); ctx.fill(); }
+}
+
+// elemento bajo el cursor (buzón primero, luego tramo)
+function bajoCursor(sx, sy) {
+  let best = null, bd = HIT.r + 5;
+  for (const [e, x, y] of HIT.bz) { const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = e; } }
+  if (best) return best;
+  let bt = HIT.w / 2 + 5;
+  for (const [e, a, b, c, d] of HIT.tr) {
+    const dx = c - a, dy = d - b, L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((sx - a) * dx + (sy - b) * dy) / L2)) : 0;
+    const dist = Math.hypot(a + t * dx - sx, b + t * dy - sy);
+    if (dist < bt) { bt = dist; best = e; }
+  }
+  return best;
+}
+
+function renderLeyenda() {
+  const L = $('legend');
+  if (prefs.color === 'plan') {
+    L.innerHTML = COLOR_PLAN.filter(x => x[2]).map(([, c, t]) => `<span><i class="sw" style="background:${c}"></i>${esc(t)}</span>`).join('');
+  } else {
+    L.innerHTML = Object.entries(COLOR).map(([t, c]) => `<span><i class="sw" style="background:${c}"></i>${esc(t)}</span>`).join('');
+  }
+}
+
+function itemHtml(e, extra) {
+  const est = estadoDe(e), id = idOf(e);
+  const tt = tecDe(e);
+  const sub = e.hoja === 'Buzones' ? esc(e.tipo) + (tt && tt.h !== undefined ? ` · h ${m2(tt.h)} m` : '')
+    : `${tt && tt.bz_ini ? esc(tt.bz_ini) + ' → ' + esc(tt.bz_fin) + ' · ' : ''}${esc(e.tipo)} · ${e.long_ef ? e.long_ef + ' m' : (e.long_dib || 0) + ' m dib.'}`;
+  const icons = (fotosDe(e).length ? '<span class="ico" title="Tiene foto">📷</span>' : '') + (tieneDatos(e) && revisar(e).length ? '<span class="ico" title="Datos por revisar">⚠</span>' : '');
+  return `<div class="item${flashIds.has(id) ? ' flash' : ''}${id === openId ? ' cur' : ''}" data-id="${esc(id)}"><div><div class="cod">${esc(e.codigo)} <span class="sub">${esc(e.area)}</span>${icons}</div>
+    <div class="sub">${extra || sub}</div></div><span class="pill" style="background:${COLOR[est]}">${esc(est)}</span></div>`;
+}
+
+function renderListas() {
+  const items = ALL.filter(pasa);
+  $('nElem').textContent = fmt(items.length);
+  $('pane-elementos').innerHTML = items.length
+    ? items.slice(0, LIST_LIMIT).map(e => itemHtml(e)).join('') + (items.length > LIST_LIMIT ? `<div class="more">Mostrando ${LIST_LIMIT} de ${fmt(items.length)}. Use la búsqueda o el plano.</div>` : '')
+    : '<div class="empty">Sin resultados.</div>';
+
+  const enAmbito = enSel;
+  const conDatos = ALL.filter(e => tieneDatos(e) && enAmbito(e.area)).sort((a, b) => fechaKey(b.fecha).localeCompare(fechaKey(a.fecha)) || a.area.localeCompare(b.area));
+  $('nDatos').textContent = fmt(conDatos.length);
+  $('pane-datos').innerHTML = conDatos.length
+    ? conDatos.slice(0, LIST_LIMIT).map(e => itemHtml(e, [e.fecha && fecha(e.fecha), e.avance && e.avance + '%', e.responsable, e.obs].filter(Boolean).map(esc).join(' · ') || 'sin detalle')).join('')
+    : `<div class="empty">Todavía nadie llenó datos${esTodas() ? '' : ' de ' + esc(etiquetaSel())} en el Excel.</div>`;
+
+  const cambios = CAMBIOS.filter(c => enAmbito(c.area));
+  const nc = $('nCambios'); nc.textContent = fmt(cambios.length); nc.classList.toggle('hot', lastNew > 0);
+  $('pane-cambios').innerHTML = cambios.length ? cambios.map(c => `<div class="chg" data-id="${esc(c.hoja + '|' + c.area + '|' + c.codigo)}">
+      <div class="when">${esc(c.t)} · ${esc(c.hoja)} fila ${esc(c.fila)}${c.por ? ' · guardado por ' + esc(quien(c.por)) : ''}</div>
+      <div class="what"><b>${esc(c.codigo)}</b> <span class="muted">${esc(c.area)}</span> — ${esc(CAMPO[c.campo] || c.campo)}:
+      ${c.antes ? `<del>${esc(c.campo === 'fecha' ? fecha(c.antes) : c.antes)}</del> → ` : ''}<ins>${c.despues ? esc(c.campo === 'fecha' ? fecha(c.despues) : c.despues) : '(vacío)'}</ins></div></div>`).join('')
+    : `<div class="empty">Aún no hay cambios registrados${esTodas() ? '' : ' en ' + esc(etiquetaSel())}. Cuando alguien edite el Excel, aparecerán aquí.</div>`;
+}
+
+// ---------- zoom y enfoque ----------
+function animarA(cx, cy, scale) {
+  if (!view) return;
+  cancelAnimationFrame(anim);
+  const a = {cx: view.cx, cy: view.cy, s: view.scale}, t0 = performance.now(), dur = 350;
+  const paso = t => {
+    const k = Math.min(1, (t - t0) / dur), q = 1 - Math.pow(1 - k, 3);
+    view.cx = a.cx + (cx - a.cx) * q; view.cy = a.cy + (cy - a.cy) * q;
+    view.scale = Math.exp(Math.log(a.s) + (Math.log(scale) - Math.log(a.s)) * q);
+    renderPlano();
+    if (k < 1) anim = requestAnimationFrame(paso);
+  };
+  anim = requestAnimationFrame(paso);
+}
+function enfocar(id) {
+  const e = BYID[id]; if (!e) return;
+  if (!view) view = fitView(ALL.filter(pasa));
+  if (!view) return;
+  const [W, H] = dims(), [x, y] = centro(e);
+  let target = Math.min(W, H) / FOCO_M;
+  if (e.hoja === 'Tramos') target = Math.min(target, Math.min(W, H) * 0.6 / Math.max(10, Math.hypot(e.e1 - e.e0, e.n1 - e.n0)));
+  animarA(x, y, Math.min(MAX_SCALE, Math.max(view.scale, target)));
+}
+function zoomEn(f, sx, sy) {
+  if (!view) return;
+  const [W, H] = dims();
+  if (sx === undefined) { sx = W / 2; sy = H / 2; }
+  const wx = view.cx + (sx - W/2) / view.scale, wy = view.cy - (sy - H/2) / view.scale;
+  const ns = Math.min(MAX_SCALE, Math.max((view.fit || view.scale) * 0.3, view.scale * f));
+  view.cx = wx - (sx - W/2) / ns; view.cy = wy + (sy - H/2) / ns; view.scale = ns;
+  pedirRender();
+}
+
+// ---------- panel ----------
+function abrir(id, opts = {}) {
+  const e = BYID[id]; if (!e) return;
+  if (!enSel(e.area)) { SEL.add(e.area); setSel([...SEL], {sinRender: true}); view = null; renderResumen(); }   // se agrega el AD del elemento
+  openId = id; llenarPanel();
+  $('panel').classList.add('on'); document.body.classList.add('panel-on');
+  renderListas();
+  const cur = document.querySelector('#pane-elementos .item.cur');
+  if (cur) cur.scrollIntoView({block: 'nearest'});
+  requestAnimationFrame(() => { if (opts.zoom) enfocar(id); else renderPlano(); });
+}
+function llenarPanel() {
+  const e = BYID[openId]; if (!e) return;
+  $('pCodigo').textContent = e.codigo;
+  $('pArea').textContent = `${e.area} · ${e.hoja === 'Buzones' ? 'Buzón' : 'Tramo'}`;
+  const rv = tieneDatos(e) ? revisar(e) : [];
+  $('pWarn').innerHTML = rv.length ? `<div class="warn"><b>⚠ Revisar con la cuadrilla</b><ul>${rv.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+  const t = tecDe(e) || {};
+  let f = '';
+  if (e.hoja === 'Tramos') {
+    if (t.calle) f += `<dt>Calle</dt><dd>${esc(t.calle)}</dd>`;
+    if (t.bz_ini || t.bz_fin) f += `<dt>Recorrido</dt><dd>${enlace(idBz(e.area, t.bz_ini), t.bz_ini || '?')}<span class="flujo">→</span>${enlace(idBz(e.area, t.bz_fin), t.bz_fin || '?')}<br><span class="muted">sentido del flujo: de inicio a fin</span></dd>`;
+    f += `<dt>Tubería</dt><dd>${esc([t.material, t.dn ? 'DN' + t.dn : '', t.clase].filter(Boolean).join(' ') || e.tipo)}</dd>`;
+    f += `<dt>Longitud</dt><dd>${t.long ? m2(t.long) + ' m entre ejes · ' : ''}${e.long_ef ? e.long_ef + ' m efectiva' : (e.long_dib + ' m dibujada')}</dd>`;
+    if (t.s !== undefined) f += `<dt>Pendiente</dt><dd>${m2(t.s)} ‰</dd>`;
+    if (t.h_ini !== undefined || t.h_fin !== undefined) f += `<dt>Profundidad</dt><dd>inicio ${m2(t.h_ini)} m · fin ${m2(t.h_fin)} m</dd>`;
+    if (t.ct_ini !== undefined) f += `<dt>Cota terreno</dt><dd>${m3(t.ct_ini)} → ${m3(t.ct_fin)}</dd>`;
+    if (t.cf_ini !== undefined) f += `<dt>Cota fondo</dt><dd>${m3(t.cf_ini)} → ${m3(t.cf_fin)}</dd>`;
+    if (t.terreno || t.pavimento) f += `<dt>Terreno</dt><dd>${esc([t.terreno, t.pavimento].filter(Boolean).join(' · '))}</dd>`;
+    if (t.caida) f += `<dt>Caída especial</dt><dd>Sí</dd>`;
+  } else {
+    if (t.cod_plano) f += `<dt>Código en plano</dt><dd><b>${esc(t.cod_plano)}</b></dd>`;
+    f += `<dt>Tipo</dt><dd>${esc(e.tipo)}${t.tipo ? ' · tipo ' + esc(t.tipo) : ''}</dd>`;
+    if (t.ct !== undefined) f += `<dt>Cota tapa</dt><dd>${m3(t.ct)}</dd><dt>Cota fondo</dt><dd>${m3(t.cf)}</dd>`;
+    if (t.h !== undefined) f += `<dt>Altura</dt><dd>${m2(t.h)} m</dd>`;
+    if (t.dint !== undefined) f += `<dt>Diámetro int.</dt><dd>${m2(t.dint)} m${t.dtub ? ' · tubería DN' + t.dtub : ''}</dd>`;
+    if (t.terreno) f += `<dt>Terreno</dt><dd>${esc(t.terreno)}</dd>`;
+    const tr = (lista, lado) => (lista || []).map(c => enlace(`Tramos|${e.area}|${c}`, c)).join('') || '<span class="muted">—</span>';
+    if (t.llegan || t.salen) f += `<dt>Tramos que llegan</dt><dd>${tr(t.llegan)}</dd><dt>Tramos que salen</dt><dd>${tr(t.salen)}</dd>`;
+    f += `<dt>Coordenadas</dt><dd>E ${e.este} · N ${e.norte}<br><span class="muted">UTM WGS-84 zona 19S</span></dd>`;
+  }
+  f += `<dt>Estado de diseño</dt><dd>${esc(e.estado_plan)}</dd><dt>Código de metrado</dt><dd>${esc(e.en_metrado)}</dd>`;
+  if (e.lat && e.lon) f += `<dt>Ubicación</dt><dd><a href="https://www.google.com/maps?q=${e.lat},${e.lon}" target="_blank" rel="noopener">Ver en Google Maps</a></dd>`;
+  $('pFijo').innerHTML = f;
+  const est = estadoDe(e);
+  $('pEdit').innerHTML = `<dt>Estado real</dt><dd><span class="pill" style="background:${COLOR[est]}">${esc(est)}</span></dd>
+    <dt>% Avance</dt><dd>${e.avance ? esc(e.avance) + '%' : '—'}</dd><dt>Fecha</dt><dd>${e.fecha ? esc(fecha(e.fecha)) : '—'}</dd>
+    <dt>Responsable</dt><dd>${esc(e.responsable) || '—'}</dd><dt>Observaciones</dt><dd>${esc(e.obs) || '—'}</dd>`;
+  const box = $('pFoto'), hits = fotosDe(e);
+  if (!hits.length) box.innerHTML = `<span class="muted">${e.foto ? `No encuentro Fotos/${esc(e.foto)}.` : `Sin foto (se busca Fotos/${esc(e.codigo)}.jpg).`}</span>`;
+  else {
+    box.innerHTML = hits.length > 1 ? `<div class="muted">${hits.length} fotos</div>` : '';
+    for (const h of hits) {
+      const url = 'Fotos/' + encodeURIComponent(h);
+      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      a.title = 'Abrir la foto en tamaño completo'; a.style.display = 'block'; a.style.marginTop = '6px';
+      const img = new Image(); img.alt = 'Foto de ' + e.codigo; img.style.display = 'block';
+      img.onerror = () => { a.textContent = 'No se pudo mostrar ' + h + ' (abrir)'; };
+      img.src = url;
+      const cap = document.createElement('div'); cap.className = 'muted'; cap.textContent = h + ' · clic para ampliar';
+      a.appendChild(img); a.appendChild(cap); box.appendChild(a);
+    }
+  }
+  $('pDonde').innerHTML = `Para cambiar este elemento: Excel, hoja <b>${esc(e.hoja)}</b>, fila <b>${e.fila}</b> (columnas amarillas C a H).`;
+  const h = CAMBIOS.filter(c => c.codigo === e.codigo && c.area === e.area && c.hoja === e.hoja);
+  const fv = (c, v) => v ? esc(c.campo === 'fecha' ? fecha(v) : v) : '(vacío)';
+  $('pHist').innerHTML = h.length ? h.map(c => `<div class="hist"><div class="t">${esc(c.t)}${c.por ? ' · guardado por ' + esc(quien(c.por)) : ''}</div><b>${esc(CAMPO[c.campo] || c.campo)}:</b> ${c.antes ? `<del>${fv(c, c.antes)}</del> → ` : ''}<ins>${fv(c, c.despues)}</ins></div>`).join('') : 'Sin cambios registrados desde que se abrió el visor por primera vez.';
+}
+function cerrar() {
+  $('panel').classList.remove('on'); document.body.classList.remove('panel-on');
+  const antes = openId;
+  openId = null; renderListas();
+  requestAnimationFrame(() => {
+    renderPlano();
+    const cur = [...document.querySelectorAll('.side .pane.on [data-id]')].find(x => x.dataset.id === antes);
+    if (cur) { cur.classList.add('cur'); cur.scrollIntoView({block: 'nearest'}); }
+  });
+}
+
+// ---------- búsqueda con Enter: va directo al elemento ----------
+function irABusqueda() {
+  const q = $('txtBuscar').value.trim().toLowerCase(); if (!q) return;
+  const exacto = x => x.codigo.toLowerCase() === q;
+  const enArea = ALL.filter(pasa);
+  let e = enArea.find(exacto) || ALL.find(exacto);
+  if (!e) for (const a of AREAS) { const id = idBz(a, q); if (id) { e = BYID[id]; break; } }   // código del plano, p. ej. B.A1-10
+  e = e || enArea[0];
+  if (!e) { toast(`No encuentro “${$('txtBuscar').value.trim()}”`); return; }
+  $('txtBuscar').value = '';          // se limpia para ver el elemento con sus vecinos
+  view = null;                          // parte del área completa y hace zoom al elemento
+  abrir(idOf(e), {zoom: true});
+}
+
+// ---------- eventos ----------
+function initUI() {
+  $('selColor').value = prefs.color; $('rngBz').value = prefs.bz; $('rngTr').value = prefs.tr; $('chkLabels').checked = prefs.labels;
+  $('selColor').addEventListener('change', () => { prefs.color = $('selColor').value; guardarPrefs(); renderPlano(); });
+  $('rngBz').addEventListener('input', () => { prefs.bz = Number($('rngBz').value); guardarPrefs(); renderPlano(); });
+  $('rngTr').addEventListener('input', () => { prefs.tr = Number($('rngTr').value); guardarPrefs(); renderPlano(); });
+  $('chkLabels').addEventListener('change', () => { prefs.labels = $('chkLabels').checked; guardarPrefs(); renderPlano(); });
+
+  $('btnAreas').addEventListener('click', ev => { ev.stopPropagation(); $('popAreas').hidden = !$('popAreas').hidden; });
+  document.addEventListener('click', ev => { if (!$('msel').contains(ev.target)) $('popAreas').hidden = true; });
+  $('btnAreasTodas').addEventListener('click', () => setSel(AREAS));
+  $('listAreas').addEventListener('click', ev => { const b = ev.target.closest('[data-solo]'); if (b) { ev.preventDefault(); setSel([b.dataset.solo]); } });
+  $('listAreas').addEventListener('change', ev => { const c = ev.target.closest('input[data-a]'); if (!c) return;
+    const nueva = new Set(SEL); if (c.checked) nueva.add(c.dataset.a); else nueva.delete(c.dataset.a);
+    if (!nueva.size) { c.checked = true; toast('Debe quedar al menos un AD marcada'); return; }
+    setSel([...nueva]); });
+  ['chkBuzones','chkTramos','selEstado','selResp','chkFoto'].forEach(id => $(id).addEventListener('change', () => { view = null; renderPlano(); renderListas(); }));
+  $('txtBuscar').addEventListener('input', () => { view = null; renderPlano(); renderListas(); });
+  $('txtBuscar').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); irABusqueda(); } });
+  $('btnRevisar').addEventListener('click', () => { $('selEstado').value = '__revisar'; view = null; renderPlano(); renderListas(); toast('Mostrando elementos con datos por revisar en ' + nombreSel()); });
+  $('btnResTodas').addEventListener('click', () => { prefs.resTodas = !prefs.resTodas; guardarPrefs(); renderResumen(); });
+  $('resumenBody').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-area]'); if (!tr || (!esTodas() && !prefs.resTodas)) return;
+    const a = tr.dataset.area;            // clic = solo esa AD · Ctrl+clic = agregar o quitar
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { const n = new Set(SEL); if (esTodas()) n.clear(); n.has(a) ? n.delete(a) : n.add(a); setSel(n.size ? [...n] : AREAS); }
+    else setSel(SEL.size === 1 && enSel(a) ? AREAS : [a]); });
+  document.querySelector('.side').addEventListener('click', ev => { const it = ev.target.closest('[data-id]'); if (it) abrir(it.dataset.id, {zoom: true}); });
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + b.dataset.tab));
+    if (b.dataset.tab === 'cambios') { lastNew = 0; $('nCambios').classList.remove('hot'); }
+  }));
+  $('btnCerrar').addEventListener('click', cerrar);
+  $('btnReleer').addEventListener('click', releer);
+  $('selFondo').addEventListener('change', () => { prefs.fondo = $('selFondo').value; guardarPrefs(); prepararFondo(); });
+  $('rngFondo').addEventListener('input', () => { prefs.fondoOp = Number($('rngFondo').value); guardarPrefs(); pedirRender(); });
+  $('panel').addEventListener('click', ev => { const b = ev.target.closest('[data-go]'); if (b) abrir(b.dataset.go, {zoom: true}); });
+  $('btnEnfocar').addEventListener('click', () => openId && enfocar(openId));
+  $('btnCopiar').addEventListener('click', async () => {
+    const e = BYID[openId]; if (!e) return;
+    try { await navigator.clipboard.writeText(e.codigo); toast('Código copiado: ' + e.codigo); }
+    catch (x) {
+      try {
+        const ta = document.createElement('textarea'); ta.value = e.codigo; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        toast('Código copiado: ' + e.codigo);
+      } catch (y) { toast('No se pudo copiar'); }
+    }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && openId) cerrar(); });
+
+  const cv = $('cvPlano'), tip = $('tip'); let drag = null, moved = false, pinch = null; const ptrs = new Map();
+  const pos = ev => { const b = cv.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  const finPtr = ev => {
+    cv.classList.remove('drag');
+    ptrs.delete(ev.pointerId);
+    if (ptrs.size === 1 && view) {
+      const rem = [...ptrs.values()][0];
+      pinch = null; drag = {x: rem.x, y: rem.y, cx: view.cx, cy: view.cy}; moved = true;
+      return;
+    }
+    if (ptrs.size === 0) {
+      if (!moved && ev.type === 'pointerup') { const [sx, sy] = pos(ev), e = bajoCursor(sx, sy); if (e) abrir(idOf(e)); }
+      drag = null; pinch = null;
+    }
+  };
+  cv.addEventListener('pointerdown', ev => {
+    if (!view) return;
+    cancelAnimationFrame(anim); tip.style.display = 'none';
+    ptrs.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (ptrs.size === 1) {
+      drag = {x: ev.clientX, y: ev.clientY, cx: view.cx, cy: view.cy}; moved = false; pinch = null;
+    } else if (ptrs.size === 2) {
+      const [p0, p1] = [...ptrs.values()], b = cv.getBoundingClientRect(), [W, H] = dims();
+      const mx = (p0.x + p1.x) / 2 - b.left, my = (p0.y + p1.y) / 2 - b.top;
+      pinch = {dist: Math.hypot(p1.x - p0.x, p1.y - p0.y), scale: view.scale,
+               wx: view.cx + (mx - W / 2) / view.scale, wy: view.cy - (my - H / 2) / view.scale};
+      drag = null; moved = true;
+    }
+  });
+  cv.addEventListener('pointermove', ev => {
+    if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (ptrs.size === 2 && pinch && view) {
+      const [p0, p1] = [...ptrs.values()], b = cv.getBoundingClientRect(), [W, H] = dims();
+      const mx = (p0.x + p1.x) / 2 - b.left, my = (p0.y + p1.y) / 2 - b.top;
+      const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      if (dist > 5 && pinch.dist > 5) {
+        const ns = Math.min(MAX_SCALE, Math.max((view.fit || view.scale) * 0.3, pinch.scale * (dist / pinch.dist)));
+        view.scale = ns; view.cx = pinch.wx - (mx - W / 2) / ns; view.cy = pinch.wy + (my - H / 2) / ns;
+        pedirRender();
+      }
+      return;
+    }
+    if (drag) {
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) { moved = true; cv.classList.add('drag'); }
+      if (moved) { view.cx = drag.cx - dx / view.scale; view.cy = drag.cy + dy / view.scale; pedirRender(); }
+      return;
+    }
+    const [sx, sy] = pos(ev), e = bajoCursor(sx, sy);
+    cv.classList.toggle('hot', !!e);
+    if (e) { tip.textContent = `${e.codigo} · ${e.area} · ${estadoDe(e)}`; tip.style.left = (sx + 14) + 'px'; tip.style.top = (sy + 12) + 'px'; tip.style.display = 'block'; }
+    else tip.style.display = 'none';
+  });
+  cv.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  cv.addEventListener('pointerup', finPtr);
+  cv.addEventListener('pointercancel', finPtr);
+  cv.addEventListener('wheel', ev => { ev.preventDefault(); cancelAnimationFrame(anim); const [sx, sy] = pos(ev); zoomEn(ev.deltaY < 0 ? 1.25 : 0.8, sx, sy); }, {passive: false});
+  cv.addEventListener('dblclick', ev => { ev.preventDefault(); const [sx, sy] = pos(ev); zoomEn(2, sx, sy); });
+  const mini = $('cvMini'); let miniDrag = false;
+  const irMini = ev => { if (!view || !MINI.box) return; const b = mini.getBoundingClientRect();
+    view.cx = MINI.box[0] + (ev.clientX - b.left - MINI.pad) / MINI.k; view.cy = MINI.box[3] - (ev.clientY - b.top - MINI.pad) / MINI.k; pedirRender(); };
+  mini.addEventListener('pointerdown', ev => { cancelAnimationFrame(anim); miniDrag = true; mini.setPointerCapture(ev.pointerId); irMini(ev); });
+  mini.addEventListener('pointermove', ev => { if (miniDrag) irMini(ev); });
+  mini.addEventListener('pointerup', () => { miniDrag = false; });
+  mini.addEventListener('dblclick', ev => {   // doble clic en el mapa clave: entrar a esa AD
+    if (!MINI.box) return; const b = mini.getBoundingClientRect();
+    const x = MINI.box[0] + (ev.clientX - b.left - MINI.pad) / MINI.k, y = MINI.box[3] - (ev.clientY - b.top - MINI.pad) / MINI.k;
+    let best = null, bd = Infinity;
+    for (const e of BZ) if (e.este) { const d = Math.hypot(e.este - x, e.norte - y); if (d < bd) { bd = d; best = e; } }
+    if (best) { if (ev.ctrlKey || ev.metaKey) { const n = new Set(esTodas() ? [] : SEL); n.has(best.area) ? n.delete(best.area) : n.add(best.area); setSel(n.size ? [...n] : AREAS); } else setSel([best.area]); }
+  });
+  $('miniTog').addEventListener('click', () => { prefs.mini = !prefs.mini; guardarPrefs(); dibujarMini(); });
+  const aplicarLista = () => { document.body.classList.toggle('lista-off', !prefs.lista);
+    $('btnLista').textContent = prefs.lista ? 'Ocultar lista ⟩' : '⟨ Mostrar lista'; };
+  aplicarLista();
+  $('btnLista').addEventListener('click', () => { prefs.lista = !prefs.lista; guardarPrefs(); aplicarLista(); requestAnimationFrame(renderPlano); });
+  $('chkMini').addEventListener('change', () => { prefs.mini = $('chkMini').checked; guardarPrefs(); dibujarMini(); });
+  $('zIn').addEventListener('click', () => zoomEn(1.5));
+  $('zOut').addEventListener('click', () => zoomEn(1 / 1.5));
+  $('zFit').addEventListener('click', () => { const v = fitView(ALL.filter(pasa)); if (v && view) animarA(v.cx, v.cy, v.scale); else { view = null; renderPlano(); } });
+  $('zSel').addEventListener('click', () => openId && enfocar(openId));
+  window.addEventListener('resize', renderPlano);
+}
+
+initUI();
+(async () => {
+  try { await Promise.all([cargarFotos(), cargarTec(), cargarMapaCfg()]); await cargar(); } catch (e) {}
+  try {  // tras una recarga automática, volver a la misma área y elemento
+    const st = JSON.parse(sessionStorage.getItem('visorAlcJuliaca.estado') || 'null');
+    sessionStorage.removeItem('visorAlcJuliaca.estado');
+    if (st && Array.isArray(st.areas)) setSel(st.areas);
+    if (st && st.openId && BYID[st.openId]) abrir(st.openId, {zoom: true});
+  } catch (e) {}
+  revisarVersionHtml();
+  setTimeout(vigilar, POLL_MS);
+})();
+</script>
+</body>
+</html>
