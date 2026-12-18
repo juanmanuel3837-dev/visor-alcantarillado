@@ -57,13 +57,24 @@
   let msalApp = null, cuenta = null;
   const rutaGraph = rel => '/me/drive/root:/' + (CFG.carpeta + '/' + rel).split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
+  // Dirección registrada en Azure: la carpeta del sitio, sin "index.html" ni ?/# (si no, Microsoft rechaza la entrada)
+  const RETORNO = location.origin + location.pathname.replace(/index\.html?$/i, '');
+  const ES_LOCAL = location.protocol === 'file:' || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+
   async function iniciarSesion() {
     if (PRUEBA) return;
+    if (ES_LOCAL) {          // abierto desde la carpeta web\ de la PC: Microsoft solo acepta la dirección publicada
+      const e = new Error('Este archivo es la copia de la PC. Abra el visor web desde su enlace:');
+      e.enlace = CFG.urlWeb; throw e;
+    }
     if (!CFG.clientId) throw new Error('Falta configurar clientId en config_web.js (ver LEEME_web.txt).');
+    if (location.pathname !== location.pathname.replace(/index\.html?$/i, '')) {   // .../index.html -> .../
+      location.replace(RETORNO + location.hash); return new Promise(() => {});
+    }
     if (!window.msal) throw new Error('No cargó la librería de Microsoft (revise la conexión a internet).');
     msalApp = new msal.PublicClientApplication({
       auth: {clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/consumers',
-             redirectUri: location.origin + location.pathname},
+             redirectUri: RETORNO},
       cache: {cacheLocation: 'localStorage'},
     });
     await msalApp.initialize();
@@ -389,8 +400,11 @@
     } catch (e) {
       STATE.estado = 'error'; STATE.mensaje = e.message;
       await cuerpo();
-      aviso('<b>No se pudo abrir el visor web</b><br>' + String(e.message).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c])),
-        {texto: 'Reintentar', accion: () => location.reload()});
+      const t = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+      if (e.enlace) aviso(`<b>Abra el visor desde su enlace</b><br>${t(e.message)}<br><a href="${t(e.enlace)}" style="word-break:break-all">${t(e.enlace)}</a>
+        <br><span style="color:#64748b;font-size:13px">Para probar en esta PC sin Microsoft, con el visor local abierto: http://127.0.0.1:8765/web/index.html?prueba</span>`,
+        {texto: 'Ir al visor web', accion: () => { location.href = e.enlace; }});
+      else aviso('<b>No se pudo abrir el visor web</b><br>' + t(e.message), {texto: 'Reintentar', accion: () => location.reload()});
     }
   })();
 
