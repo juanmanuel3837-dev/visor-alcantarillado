@@ -289,7 +289,58 @@
   const campos = ks => Object.fromEntries(ks.map(k => [k, STATE[k]]));
   let listo;
 
-  async function responder(p, method) {
+  // ================= fondo de Google (igual que google_sesion del servidor) =================
+  // La clave NO está en GitHub: se lee de config_mapa.json en OneDrive, después de entrar con la cuenta.
+  // Si existe "google_api_key_web" se usa esa; si no, la misma "google_api_key" de la PC.
+  const GSESION = {};
+  async function leerCfgMapa() {
+    if (cfgMapa === null) {
+      let c = {};
+      try {
+        if (PRUEBA) {        // el servidor local no entrega config_mapa.json, pero sí la clave dentro de la sesión
+          const j = await (await ORIG_FETCH('../api/mapa/google/session?tipo=satelite', {cache: 'no-store'})).json();
+          c = {google_api_key: j.key || ''};
+        } else c = JSON.parse((await textoArchivo(CFG.configMapa) || '{}').replace(/^\uFEFF/, ''));
+      } catch (e) { console.warn('config_mapa.json no se pudo leer'); }
+      cfgMapa = c || {};
+    }
+    return cfgMapa;
+  }
+  async function claveGoogle() {
+    const c = await leerCfgMapa();
+    return String(c.google_api_key_web || c.google_api_key || '').replace(/[\u200b-\u200d\ufeff\u00a0\s"']/g, '');
+  }
+  async function googleSesion(tipo) {
+    const key = await claveGoogle();
+    if (!key) return {error: 'Falta la API key de Google en config_mapa.json'};
+    const s = GSESION[tipo];
+    if (s && s.vence > Date.now() / 1000 + 3600) return s;
+    const capas = tipo === 'hibrido' ? {layerTypes: ['layerRoadmap'], overlay: false} : {};
+    let msg = '';
+    for (const base of [{mapType: 'satellite', language: 'es-419', region: 'PE'}, {mapType: 'satellite'}]) {
+      try {
+        const r = await ORIG_FETCH('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(key),
+          {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({}, base, capas))});
+        const j = await r.json();
+        if (r.ok && j.session) return GSESION[tipo] = {session: j.session, tileWidth: j.tileWidth || 256, key, vence: Number(j.expiry) || Date.now() / 1000 + 86400};
+        const e = j.error || {}, motivos = (e.details || []).map(d => d.reason);
+        msg = `Google respondió ${r.status}: ${e.message || ''}`;
+        if (motivos.some(m => /REFERRER|IP_ADDRESS/.test(m || ''))) msg += ` — La clave tiene una restricción que no permite este sitio. Agregue ${location.origin}/* en Google Cloud > Credenciales.`;
+        if (r.status !== 400 && r.status !== 404) break;
+      } catch (e) { msg = 'No se pudo contactar a Google (revise la conexión a internet).'; }
+    }
+    return {error: msg};
+  }
+  async function googleViewport(q) {
+    const s = await googleSesion(q.get('tipo') || 'satelite');
+    if (s.error) return s;
+    const a = new URLSearchParams({session: s.session, key: s.key});
+    for (const k of ['zoom', 'north', 'south', 'east', 'west']) a.set(k, q.get(k) || '');
+    try { return await (await ORIG_FETCH('https://tile.googleapis.com/tile/v1/viewport?' + a)).json(); }
+    catch (e) { return {error: 'sin conexión con Google'}; }
+  }
+
+  async function responder(p, method, q) {
     await listo;
     if (p.endsWith('/api/version')) return json(Object.assign(campos(['version', 'leido', 'modificado', 'estado', 'mensaje', 'editor', 'revisado']), {ahora: ahora()}));
     if (p.endsWith('/api/datos')) return json(Object.assign(campos(['version', 'leido', 'modificado', 'estado', 'mensaje', 'ultimos', 'editor', 'revisado']),
@@ -297,10 +348,11 @@
     if (p.endsWith('/api/releer')) { revisar(true); return json({ok: true, ahora: ahora()}); }
     if (p.endsWith('/api/fotos')) { await listarFotos(); return json({fotos: [...fotos.keys()].filter(n => /\.(jpe?g|png|webp|gif)$/i.test(n)).sort()}); }
     if (p.endsWith('/api/mapa/config')) {
-      if (cfgMapa === null) { try { cfgMapa = JSON.parse(await textoArchivo(CFG.configMapa) || '{}'); } catch (e) { cfgMapa = {}; } }
-      const c = cfgMapa.capa_propia || {};
-      return json({google: false, propia: (c.url || '').trim() ? c : null});     // la clave de Google se queda en la PC
+      const c = (await leerCfgMapa()).capa_propia || {};
+      return json({google: !!(await claveGoogle()), propia: (c.url || '').trim() ? c : null});
     }
+    if (p.endsWith('/api/mapa/google/session')) return json(await googleSesion(q.get('tipo') || 'satelite'));
+    if (p.endsWith('/api/mapa/google/viewport')) return json(await googleViewport(q));
     if (p.endsWith('/datos_tecnicos.json')) {
       if (tecTxt === null) tecTxt = await textoArchivo(CFG.tecnicos);
       return tecTxt === null ? new Response('', {status: 404}) : new Response(tecTxt, {status: 200, headers: {'Content-Type': 'application/json'}});
@@ -312,7 +364,7 @@
   window.fetch = async (input, init) => {
     const u = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (u.origin === location.origin) {
-      const r = await responder(u.pathname, ((init && init.method) || (input && input.method) || 'GET').toUpperCase());
+      const r = await responder(u.pathname, ((init && init.method) || (input && input.method) || 'GET').toUpperCase(), u.searchParams);
       if (r) return r;
     }
     return ORIG_FETCH(input, init);
@@ -363,7 +415,8 @@
     if (typeof t0 === 'function') window.toast = (msg, ms) => t0(String(msg)
       .replace('el Excel de esta PC es el mismo', 'el Excel en OneDrive es el mismo')
       .replace('falta que OneDrive lo descargue en esta PC.', 'espere unos segundos a que se guarde en la nube.')
-      .replace('Para usar este botón, reinicie el servidor del visor (Ctrl+C y ejecutarlo de nuevo).', 'No se pudo consultar OneDrive.'), ms);
+      .replace('Para usar este botón, reinicie el servidor del visor (Ctrl+C y ejecutarlo de nuevo).', 'No se pudo consultar OneDrive.')
+      .replace(/ · Detalle: \S+\/diagnostico/, ''), ms);
     const m0 = window.mostrarEstado;
     if (typeof m0 === 'function') window.mostrarEstado = j => {
       m0(j);

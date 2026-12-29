@@ -844,7 +844,9 @@ function renderPlano() {
   const porColorB = new Map();
   for (const e of visBz) { const c = colorDe(e); if (!porColorB.has(c)) porColorB.set(c, []); porColorB.get(c).push(e); }
   ctx.lineWidth = r > 2.5 ? 1 : 0.6; ctx.strokeStyle = '#ffffff';
-  for (const [c, arr] of porColorB) {
+  // primero "Sin dato" y "No incluido en metrado": si dos buzones comparten punto, queda encima el que informa algo
+  const alFondo = c => c === COLOR['Sin dato'] || c === '#db2777' ? 0 : 1;
+  for (const [c, arr] of [...porColorB].sort((a, b) => alFondo(a[0]) - alFondo(b[0]))) {
     ctx.fillStyle = c; ctx.beginPath();
     for (const e of arr) { const x = px(e.este), y = py(e.norte); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); HIT.bz.push([e, x, y]); }
     ctx.fill(); if (r > 1.8) ctx.stroke();
