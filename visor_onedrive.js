@@ -300,8 +300,15 @@
         if (PRUEBA) {        // el servidor local no entrega config_mapa.json, pero sí la clave dentro de la sesión
           const j = await (await ORIG_FETCH('../api/mapa/google/session?tipo=satelite', {cache: 'no-store'})).json();
           c = {google_api_key: j.key || ''};
-        } else c = JSON.parse((await textoArchivo(CFG.configMapa) || '{}').replace(/^\uFEFF/, ''));
-      } catch (e) { console.warn('config_mapa.json no se pudo leer'); }
+        } else {
+          const leerlo = async () => (await bajar(await infoArchivo(CFG.configMapa))).text();
+          const txt = await leerlo().catch(() => new Promise(r => setTimeout(r, 1500)).then(leerlo));   // un reintento
+          c = JSON.parse(txt.replace(/^\uFEFF/, ''));
+        }
+      } catch (e) {
+        console.warn('config_mapa.json:', e.message);
+        if (window.toast) window.toast('Fondo de Google desactivado: no pude leer config_mapa.json de OneDrive (' + e.message + ')', 12000);
+      }
       cfgMapa = c || {};
     }
     return cfgMapa;
@@ -398,7 +405,7 @@
 
   function ajustarTextos() {
     const p = document.querySelector('header p');
-    if (p) p.textContent = 'Alcantarillado Juliaca Etapa IV · versión web: lee el Excel directo de OneDrive y se actualiza sola';
+    if (p) p.textContent = 'Alcantarillado Juliaca Etapa IV · versión web' + (window.VISOR_VERSION ? ' del ' + window.VISOR_VERSION : '') + ': lee el Excel directo de OneDrive y se actualiza sola';
     const b = document.getElementById('btnReleer');
     if (b) b.title = 'Pregunta ahora a OneDrive si el Excel cambió';
     const det = document.getElementById('estadoDet');
