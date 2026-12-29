@@ -41,7 +41,7 @@
   tfoot td { padding: 6px 8px; border-top: 2px solid var(--line); font-weight: 600; text-align: center; white-space: nowrap; }
   tfoot td:first-child { text-align: left; }
   tfoot tr.ref td { font-weight: 400; color: var(--muted); background: #f8fafc; }
-  .t-ok { color: #047857; } .t-proc { color: #b45309; } .t-no { color: #b91c1c; } .t-sin { color: var(--faint); }
+  .t-ok { color: #047857; } .t-proc { color: #0369a1; } .t-no { color: #b91c1c; } .t-sin { color: var(--faint); }
   .bar { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; min-width: 60px; }
   .bar > i { display: block; height: 100%; background: #10b981; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; }
@@ -154,7 +154,7 @@
 <!-- Versión web: generado por preparar_web.py a partir de Visor.html. No editar aquí. -->
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script>window.VISOR_VERSION = "29/12/2026 09:33";</script>
+<script>window.VISOR_VERSION = "29/12/2026 12:17";</script>
 <script src="config_web.js?v=48e6567884"></script>
 <script src="visor_onedrive.js?v=f734ad9f74"></script>
 </head>
@@ -288,7 +288,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Number(n).toLocaleString('es-PE');
 const fmt0 = n => Math.round(n).toLocaleString('es-PE');
-const COLOR = {'Sin dato':'#94a3b8','Por construir':'#475569','En proceso':'#f59e0b','Construido':'#10b981','No ejecutado':'#ef4444'};
+const COLOR = {'Sin dato':'#94a3b8','Por construir':'#475569','En proceso':'#0ea5e9','Construido':'#10b981','No ejecutado':'#ef4444'};
 const VALIDOS = new Set(Object.keys(COLOR));
 const COLOR_PLAN = [  // [texto que contiene el estado de diseño, color, etiqueta]
   ['proyectad', '#2563eb', 'Proyectado'],
